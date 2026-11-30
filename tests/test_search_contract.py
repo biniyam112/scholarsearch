@@ -1,8 +1,9 @@
 """The search() dispatch contract (T06). No cluster required.
 
-Keyword is implemented (T08); vector/hybrid are still stubs (T14/T15), so
-dispatch for those is checked by the NotImplementedError each raises. An unknown
-mode is a ValueError.
+Keyword (T08) and hybrid (T15) are implemented; vector (T14) is still a stub on
+this branch until #14 merges, so its dispatch is checked by the
+NotImplementedError it raises. An unknown mode is a ValueError. (Keyword and
+hybrid dispatch are covered in their own test modules.)
 """
 
 import pytest
@@ -21,7 +22,7 @@ def test_keyword_mode_dispatches_to_implementation():
     assert isinstance(r, SearchResponse) and r.total == 0
 
 
-@pytest.mark.parametrize("mode, task", [("vector", "T14"), ("hybrid", "T15")])
+@pytest.mark.parametrize("mode, task", [("vector", "T14")])
 def test_stub_modes_dispatch_to_their_stub(mode, task):
     with pytest.raises(NotImplementedError) as exc:
         search(es=None, q="llm hallucination", mode=mode, filters=Filters())
