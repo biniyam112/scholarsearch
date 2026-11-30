@@ -172,14 +172,39 @@ def test_poller_thread_and_csv(tmp_path):
 
 def test_resize_dry_run_plans_voting_exclusions():
     acts = docker_ctl.resize(es=None, n=1, dry_run=True)
-    assert acts[0] == "POST _cluster/voting_config_exclusions?node_names=es02,es03"
-    assert acts[1].endswith("stop es02 es03")
+    # drain shards first, then voting exclusions, then stop (decommission order)
+    assert acts[0] == "PUT _cluster/settings cluster.routing.allocation.exclude._name=es02,es03"
+    assert acts[1] == "POST _cluster/voting_config_exclusions?node_names=es02,es03"
+    assert acts[2].endswith("stop es02 es03")
     grow = docker_ctl.resize(es=None, n=3, dry_run=True)
     assert grow[0].endswith("up -d es01 es02 es03")
-    assert grow[-1] == "DELETE _cluster/voting_config_exclusions"
+    assert grow[1:] == ["DELETE _cluster/voting_config_exclusions",
+                        "PUT _cluster/settings cluster.routing.allocation.exclude._name=null"]
     with pytest.raises(ValueError):
         docker_ctl.resize(es=None, n=4, dry_run=True)
 
 
 def test_kill_dry_run():
     assert docker_ctl.kill("es02", dry_run=True) == "docker kill es02"
+
+
+class _ShardsES:
+    def __init__(self, snapshots):
+        self.snapshots = list(snapshots)
+
+    @property
+    def cat(self):
+        return self
+
+    def shards(self, **kw):
+        return self.snapshots.pop(0) if len(self.snapshots) > 1 else self.snapshots[0]
+
+
+def test_wait_drained_counts_relocating_source(monkeypatch):
+    monkeypatch.setattr(docker_ctl.time, "sleep", lambda s: None)
+    es = _ShardsES([
+        [{"node": "es02 -> 10.0.0.1 abc es01"}, {"node": "es01"}],   # relocating away from es02
+        [{"node": "es01"}, {"node": None}],                           # drained (unassigned replica ok)
+    ])
+    docker_ctl.wait_drained(es, ["es02"], wait_s=5)
+    assert es.snapshots == [[{"node": "es01"}, {"node": None}]]

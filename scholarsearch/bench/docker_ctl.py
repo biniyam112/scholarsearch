@@ -50,11 +50,28 @@ def running_nodes() -> list[str]:
     return [n for n in ES_NODES if n in out.split()]
 
 
-def resize(es, n: int, wait_s: float = 300, dry_run: bool = False) -> list[str]:
-    """Leave exactly the first ``n`` ES nodes running (n in 1..3), keeping a master.
+def wait_drained(es, nodes: list[str], wait_s: float = 900) -> None:
+    """Block until no shard copy (started or relocating) remains on ``nodes``."""
+    deadline = time.time() + wait_s
+    while time.time() < deadline:
+        rows = es.cat.shards(format="json", h="index,shard,prirep,state,node")
+        left = [r for r in rows if r.get("node") and any(r["node"].split(" ")[0] == n for n in nodes)]
+        if not left:
+            return
+        time.sleep(3)
+    raise TimeoutError(f"shards still on {nodes} after {wait_s}s")
 
-    Shrinking: add voting exclusions for the leaving nodes, then stop them.
-    Growing: start the nodes, wait until they joined, then clear exclusions.
+
+def resize(es, n: int, wait_s: float = 300, dry_run: bool = False) -> list[str]:
+    """Leave exactly the first ``n`` ES nodes running (n in 1..3), keeping a master and all data.
+
+    Shrinking (the documented decommission procedure):
+      1. allocation filter ``cluster.routing.allocation.exclude._name`` moves every shard,
+         including system indices such as ``.security``, off the leaving nodes;
+         without it, stopping two nodes could take the only copy of the users index with them
+      2. voting-config exclusions, so the remaining node(s) keep a master quorum
+      3. stop the leaving nodes
+    Growing: start the nodes, wait until they joined, then clear both exclusions.
     Returns the commands/actions taken (for the run log).
     """
     if n not in (1, 2, 3):
@@ -63,6 +80,11 @@ def resize(es, n: int, wait_s: float = 300, dry_run: bool = False) -> list[str]:
     actions: list[str] = []
     if leave:
         names = ",".join(leave)
+        actions.append(f"PUT _cluster/settings cluster.routing.allocation.exclude._name={names}")
+        if not dry_run:
+            es.cluster.put_settings(persistent={"cluster.routing.allocation.exclude._name": names})
+            running = set(running_nodes())
+            wait_drained(es, [x for x in leave if x in running])
         actions.append(f"POST _cluster/voting_config_exclusions?node_names={names}")
         if not dry_run:
             es.cluster.post_voting_config_exclusions(node_names=names)
@@ -81,6 +103,11 @@ def resize(es, n: int, wait_s: float = 300, dry_run: bool = False) -> list[str]:
             raise TimeoutError(f"cluster did not reach {n} nodes in {wait_s}s")
     if not leave:
         actions.append("DELETE _cluster/voting_config_exclusions")
+        actions.append("PUT _cluster/settings cluster.routing.allocation.exclude._name=null")
         if not dry_run:
             es.cluster.delete_voting_config_exclusions(wait_for_removal=False)
+            es.cluster.put_settings(persistent={"cluster.routing.allocation.exclude._name": None})
+    elif not dry_run:
+        # growing from 1 to 2 nodes: allow shards onto the node that came back
+        es.cluster.put_settings(persistent={"cluster.routing.allocation.exclude._name": ",".join(leave)})
     return actions
