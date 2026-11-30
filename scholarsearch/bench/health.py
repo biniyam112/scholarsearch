@@ -36,22 +36,34 @@ class HealthRow:
     error: str = ""
 
 
-def poll_once(es, timeout: float = 2.0) -> HealthRow:
+UNKNOWN_MASTER = "?"   # master lookup failed for transport reasons: not evidence of "no master"
+NO_MASTER_ERROR = "no_master"
+
+
+def poll_once(es, timeout: float = 1.5, retries: int = 2) -> HealthRow:
+    """One health sample.
+
+    The client round-robins over all nodes, so a poll may land on a node that
+    was just killed. ``retries`` lets it move on to a live node (each try is
+    capped at ``timeout``); only when every node fails is the row
+    ``unreachable``. Without this, a dead node shows up as fake cluster outages.
+    """
     t = time.time()
-    client = es.options(request_timeout=timeout, max_retries=0)
+    client = es.options(request_timeout=timeout, max_retries=retries, retry_on_timeout=True)
     try:
-        h = client.cluster.health(timeout=f"{max(int(timeout) - 1, 1)}s")
+        h = client.cluster.health(timeout=f"{max(int(timeout), 1)}s")
         try:
-            master = client.cat.master(format="json", h="node")[0]["node"]
+            master = client.cat.master(format="json", h="node")[0]["node"] or UNKNOWN_MASTER
         except Exception:
-            master = ""
+            master = UNKNOWN_MASTER
         return HealthRow(t, h["status"], h["number_of_nodes"], h["active_shards"], h["unassigned_shards"],
                          h["initializing_shards"], h["relocating_shards"],
                          round(float(h["active_shards_percent_as_number"]), 1), master)
     except Exception as exc:
         status = getattr(exc, "status_code", None) or getattr(getattr(exc, "meta", None), "status", None)
-        # 503 = no elected master (e.g. quorum lost); anything else = cannot reach any node
-        return HealthRow(t, "red" if status == 503 else "unreachable", error=type(exc).__name__)
+        if status == 503:  # the cluster answered: no elected master (e.g. quorum lost)
+            return HealthRow(t, "red", error=NO_MASTER_ERROR)
+        return HealthRow(t, "unreachable", master=UNKNOWN_MASTER, error=type(exc).__name__)
 
 
 class HealthPoller(threading.Thread):

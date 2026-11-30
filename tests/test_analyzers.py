@@ -85,7 +85,8 @@ def test_plural_and_singular_stem_alike(es):
 def test_stop_words_removed(es):
     tokens = analyze(es, "en_index", "the model of attention")
     assert "the" not in tokens and "of" not in tokens
-    assert "model" in tokens and "attention" in tokens
+    # content words survive (in stemmed form: the English stemmer turns "attention" into "attent")
+    assert tokens == analyze(es, "en_index", "model attention")
 
 
 # --- name analyzer: asciifolding, no stemming ---

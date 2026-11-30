@@ -88,12 +88,16 @@ def compute_metrics(rows: list[health.HealthRow], records: list[loadgen.Record],
     rel = lambda t: None if t is None else round(t - ev.t_kill, 2)  # noqa: E731
     t_detect = _first(rows, ev.t_kill, lambda r: r.status in NOT_GREEN or (0 <= r.nodes < 3))
     t_yellow = _first(rows, ev.t_kill, lambda r: r.status == "yellow")
-    t_green_down = _first(rows, ev.t_kill, lambda r: r.status == "green" and r.t < ev.t_restart)
+    # green again while the node is still down = replicas rebuilt on the survivors. Must come
+    # after the failure was detected, or the last pre-detection green poll would count.
+    t_green_down = (None if t_detect is None else
+                    _first(rows, t_detect, lambda r: r.status == "green" and r.t < ev.t_restart))
     t_green_final = _first(rows, ev.t_restart, lambda r: r.status == "green" and r.nodes == 3)
     bad = [r for r in rows if r.t >= ev.t_kill and r.status in {"red", "unreachable"}]
-    masters = [r.master for r in rows]
-    changes = [(round(r.t - ev.t_kill, 2), r.master) for prev, r in zip(rows, rows[1:]) if r.master != prev.master]
-    no_master_s = sum(1 for r in rows if r.t >= ev.t_kill and not r.master)  # 1 poll ~ 1 s
+    known = [r for r in rows if r.master and r.master != health.UNKNOWN_MASTER or r.error == health.NO_MASTER_ERROR]
+    masters = [r.master for r in known]
+    changes = [(round(r.t - ev.t_kill, 2), r.master) for prev, r in zip(known, known[1:]) if r.master != prev.master]
+    no_master_s = sum(1 for r in rows if r.t >= ev.t_kill and r.error == health.NO_MASTER_ERROR)  # 1 poll ~ 1 s
 
     phases: dict[str, Any] = {}
     for ph in ("before", "node_down", "recovering", "after"):
