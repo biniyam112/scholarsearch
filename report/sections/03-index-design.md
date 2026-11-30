@@ -54,7 +54,9 @@ Synonyms such as "llm ↔ large language model" are applied **at search time onl
 
 ## 3.5 Indices, aliases and shards
 
-Two component templates hold the settings (analysis) and the mapping. They compose into an index template for the serving indices (`papers-*`) and one for benchmark indices (`bench-*`), so benchmarks always use the production mapping. The application reads only through the alias `papers`.
+One component template, `scholar-schema`, holds both the analysis settings and the mapping. It is reused by an index template for the serving indices (`papers-*`) and one for benchmark indices (`bench-*`), so benchmarks always use the production mapping. The application reads only through the alias `papers`.
+
+We first split analysis and mapping into two component templates, but the first run on a live cluster rejected that layout. Elasticsearch validates every component template on its own, so a mapping can't refer to an analyzer defined in a different component. The offline tests used a fake client and couldn't catch this, which is why we ran every piece against a real cluster before relying on it.
 
 **Schema changes.** A new schema version is built as a new index (`papers-v2`) next to the live one. The alias is then switched in a single atomic call, under live search load. We measured `[TBD: 0]` failed requests during the switch (`results/index_versions/papers-v2.json`), and rolling back means switching the alias back.
 

@@ -4,17 +4,17 @@ Each section is its own Markdown file in `report/sections/`, so you can both wri
 
 | # | File | Section | Owner | Status |
 |---|---|---|---|---|
-| 1 | `01-introduction.md` | Problem, vocabulary mismatch, contributions | Both | not started |
+| 1 | `01-introduction.md` | Problem, vocabulary mismatch, contributions | Both | draft (Biniyam), Bereket to revise |
 | 2 | `02-cluster.md` | Cluster architecture and deployment | Biniyam | draft, needs measured numbers |
 | 3 | `03-index-design.md` | Document model, mapping, analysis, sharding | Biniyam | draft |
 | 4 | `04-ingestion.md` | Ingestion pipeline and schema evolution | Biniyam | draft, needs measured numbers |
 | 5 | `05-data.md` | Dataset profile and subsets | Bereket | not started |
-| 6 | `06-search.md` | Keyword, vector and hybrid search; facets; autocomplete; related papers | Bereket (+ Biniyam for facets and autocomplete) | not started |
+| 6 | `06-search.md` | Keyword, vector and hybrid search; facets; autocomplete; related papers | Bereket (+ Biniyam for facets and autocomplete) | skeleton; 6.5–6.6 drafted (Biniyam), 6.1–6.4 and 6.7 to write (Bereket) |
 | 7 | `07-quality.md` | Search-quality evaluation (P@10, nDCG@10) | Bereket | not started |
 | 8 | `08-scalability.md` | Scalability experiments | Biniyam | method written, results TBD |
 | 9 | `09-availability.md` | Availability experiments | Biniyam | method written, results TBD |
 | 10 | `10-baseline.md` | PostgreSQL full-text baseline | Bereket | not started |
-| 11 | `11-conclusion.md` | Findings, limitations, future work | Both | not started |
+| 11 | `11-conclusion.md` | Findings, limitations, future work | Both | skeleton with lessons and limitations; findings TBD |
 
 **Conventions**
 - Cite design decisions as "DESIGN.md §x" while drafting. In the final version, turn them into prose or appendix references.
