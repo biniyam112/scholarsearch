@@ -116,3 +116,68 @@ def test_runtime_scripts_only_read_doc_values_of_non_text_fields():
     for name, field in kb.data_view_body()["data_view"]["runtimeFieldMap"].items():
         for ref in re.findall(r"doc\['([^']+)'\]", field["script"]["source"]):
             assert props[ref]["type"] != "text", f"{name} reads doc['{ref}'] but {ref} is a text field"
+
+
+# ---------------------------------------------------------------- dashboard as code
+
+def test_dashboard_objects_reference_every_lens_panel():
+    from scholarsearch import kibana_dashboard as kd
+
+    objs = kd.build_objects()
+    lens, dash = objs[:-1], objs[-1]
+    assert len(lens) == 7 and all(o["type"] == "lens" for o in lens)
+    assert dash["type"] == "dashboard" and dash["attributes"]["title"].startswith(kb.TITLE_PREFIX)
+    panels = json.loads(dash["attributes"]["panelsJSON"])
+    assert [r["id"] for r in dash["references"]] == [o["id"] for o in lens]
+    for p, r in zip(panels, dash["references"]):
+        assert r["name"] == f"{p['panelIndex']}:{p['panelRefName']}"
+    # panels fit the 48-column grid without overlapping on the same rows
+    cells = set()
+    for p in panels:
+        g = p["gridData"]
+        assert g["x"] + g["w"] <= 48
+        for x in range(g["x"], g["x"] + g["w"]):
+            for y in range(g["y"], g["y"] + g["h"]):
+                assert (x, y) not in cells
+                cells.add((x, y))
+
+
+def test_lens_panels_use_mapped_or_runtime_fields_and_valid_accessors():
+    from scholarsearch import kibana_dashboard as kd
+
+    mapped = ia.load_json("scholar-schema.json")["template"]["mappings"]["properties"]
+    runtime = set(kb.data_view_body()["data_view"]["runtimeFieldMap"])
+    for obj in kd.panels():
+        layer = obj["attributes"]["state"]["datasourceStates"]["formBased"]["layers"][kd.LAYER]
+        cols = layer["columns"]
+        assert layer["columnOrder"] == list(cols)
+        for c in cols.values():
+            if c["operationType"] == "filters":   # KQL buckets, no source field
+                assert all(flt["input"]["language"] == "kuery" for flt in c["params"]["filters"])
+                continue
+            f = c["sourceField"]
+            assert f == "___records___" or f in runtime or f.split(".")[0] in mapped, f
+            if c["operationType"] == "terms":
+                assert c["params"]["orderBy"]["columnId"] in cols
+        vis = obj["attributes"]["state"]["visualization"]
+        used = [v for k, v in (vis.get("layers") or [vis])[0].items() if k.endswith("Accessor") and v]
+        used += (vis.get("layers") or [{}])[0].get("accessors", []) + [c["columnId"] for c in vis.get("columns", [])]
+        assert used and set(used) <= set(cols), (obj["id"], used)
+        assert obj["references"][0]["id"] == kb.DATA_VIEW_ID
+
+
+def test_bulk_create_raises_on_object_errors():
+    opener = FakeOpener({("POST", "/api/saved_objects/_bulk_create"): (200, json.dumps({"saved_objects": [
+        {"id": "a", "type": "lens"}, {"id": "b", "type": "lens", "error": {"statusCode": 400}}]}).encode())})
+    k = kb.Kibana(url="http://localhost:5601", password="pw", opener=opener)
+    with pytest.raises(RuntimeError, match="bulk create failed"):
+        k.bulk_create([{"type": "lens", "id": "a", "attributes": {}}, {"type": "lens", "id": "b", "attributes": {}}])
+
+
+def test_no_panel_uses_the_source_reading_runtime_field():
+    """has_journal_ref reads _source per document (14 s on 250k papers); panels use KQL filters instead."""
+    from scholarsearch import kibana_dashboard as kd
+
+    used = {c.get("sourceField") for o in kd.panels()
+            for c in o["attributes"]["state"]["datasourceStates"]["formBased"]["layers"][kd.LAYER]["columns"].values()}
+    assert "has_journal_ref" not in used
