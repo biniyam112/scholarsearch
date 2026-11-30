@@ -1,0 +1,15 @@
+# ScholarSearch Python dependencies (T06).
+# Elasticsearch 9.x to match the cluster (DESIGN.md target 9.5.x).
+elasticsearch>=9.0,<10
+python-dotenv>=1.0
+pandas>=2.0
+pyarrow>=15.0
+# Embeddings (T12) and query embedding (vector/hybrid search, the app).
+sentence-transformers>=3.0
+# App (T17).
+streamlit>=1.37
+# Evaluation (T21).
+ranx>=0.3
+PyYAML>=6.0
+# Tests.
+pytest>=8.0
