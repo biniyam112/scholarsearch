@@ -70,7 +70,7 @@ This document holds the database design decisions for ScholarSearch. It covers t
 
 Missing values are **left out of the document**, never stored as `null` or `""`. This keeps `exists` queries meaningful and is the "flexible schema" point the proposal makes.
 
-### 3.3 Mapping (component template `scholar-mappings`)
+### 3.3 Mapping (component template `scholar-schema`)
 
 ```json
 {
@@ -134,7 +134,7 @@ Notes on the mapping:
 
 ## 4. Text analysis
 
-### 4.1 Analyzers (component template `scholar-settings`)
+### 4.1 Analyzers (also in component template `scholar-schema`)
 
 ```json
 {
@@ -182,7 +182,7 @@ The synonym set must exist **before** any index that refers to it is created. `e
 ### 5.1 Names, aliases and templates
 
 ```
-component templates:  scholar-settings, scholar-mappings
+component templates:  scholar-schema   (analysis + mapping: ES validates each component alone)
 index templates:      papers  (index_patterns: papers-*, priority 200)  -> 3 primaries, 1 replica
                       bench   (index_patterns: bench-*,  priority 200)  -> shards/replicas set per experiment run
 indices:              papers-v1, papers-v2, ...                         (versioned, immutable schema)

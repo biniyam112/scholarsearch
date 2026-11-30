@@ -22,23 +22,23 @@ DESIGN_FIELDS = {
 # ---------------------------------------------------------------- templates
 
 def test_mapping_matches_design_contract():
-    props = ia.load_json("scholar-mappings.json")["template"]["mappings"]["properties"]
+    props = ia.load_json("scholar-schema.json")["template"]["mappings"]["properties"]
     assert set(props) == DESIGN_FIELDS
 
 
 def test_mapping_is_strict():
-    assert ia.load_json("scholar-mappings.json")["template"]["mappings"]["dynamic"] == "strict"
+    assert ia.load_json("scholar-schema.json")["template"]["mappings"]["dynamic"] == "strict"
 
 
 def test_vector_field_pinned_to_int8_hnsw_dot_product():
-    emb = ia.load_json("scholar-mappings.json")["template"]["mappings"]["properties"]["embedding"]
+    emb = ia.load_json("scholar-schema.json")["template"]["mappings"]["properties"]["embedding"]
     assert emb["dims"] == 384
     assert emb["similarity"] == "dot_product"
     assert emb["index_options"]["type"] == "int8_hnsw"  # explicit: default changed across 9.x
 
 
 def test_synonyms_only_in_search_analyzer():
-    analysis = ia.load_json("scholar-settings.json")["template"]["settings"]["analysis"]
+    analysis = ia.load_json("scholar-schema.json")["template"]["settings"]["analysis"]
     assert "cs_synonyms" in analysis["analyzer"]["en_search"]["filter"]
     assert "cs_synonyms" not in analysis["analyzer"]["en_index"]["filter"]
     f = analysis["filter"]["cs_synonyms"]
@@ -49,7 +49,7 @@ def test_synonyms_only_in_search_analyzer():
 
 
 def test_text_fields_use_index_and_search_analyzers():
-    props = ia.load_json("scholar-mappings.json")["template"]["mappings"]["properties"]
+    props = ia.load_json("scholar-schema.json")["template"]["mappings"]["properties"]
     for f in ("title", "abstract"):
         assert props[f]["analyzer"] == "en_index" and props[f]["search_analyzer"] == "en_search"
 

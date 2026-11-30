@@ -4,8 +4,7 @@ The index layout for ScholarSearch. Design: [DESIGN.md §3–§5](../docs/DESIGN
 
 | Path | Owner | What |
 |---|---|---|
-| `templates/scholar-settings.json` | Biniyam (T04) | Component template: `en_index`, `en_search` (with search-time `cs_synonyms`) and `name` analyzers |
-| `templates/scholar-mappings.json` | Biniyam (T04) | Component template: the paper schema (strict; `int8_hnsw` 384-dim `embedding`) |
+| `templates/scholar-schema.json` | Biniyam (T04) | Component template: the `en_index`, `en_search` (with search-time `cs_synonyms`) and `name` analyzers, **plus** the paper schema (strict; `int8_hnsw` 384-dim `embedding`). These are one component because Elasticsearch validates each component template on its own, so a mapping can't refer to analyzers defined in a different component. |
 | `templates/papers.index-template.json` | Biniyam (T04) | `papers-*`: 3 primaries, 1 replica |
 | `templates/bench.index-template.json` | Biniyam (T04) | `bench-*`: same mapping; shard and replica counts set per experiment run |
 | `synonyms/` | Bereket (T05) | The `cs-synonyms` set in Solr format |

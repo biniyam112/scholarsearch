@@ -28,8 +28,8 @@ def _timeline():
     for t in range(90, 260):
         if t < 100:
             r = health.HealthRow(t, "green", 3, 12, 0, 0, 0, 100.0, "es01")
-        elif t < 103:
-            r = health.HealthRow(t, "unreachable", error="ConnectionTimeout")
+        elif t < 103:   # master election: the cluster answers 503 (no elected master)
+            r = health.HealthRow(t, "red", error=health.NO_MASTER_ERROR)
         elif t < 165:
             r = health.HealthRow(t, "yellow", 2, 9, 3, 0, 0, 75.0, "es02")
         elif t < 220:
@@ -90,3 +90,23 @@ def test_plot_run_writes_png(tmp_path, monkeypatch):
     loadgen.write_requests_csv(_records(), tmp_path / "raw" / name / "requests.csv")
     out = av.plot_run(name)
     assert out.exists() and out.stat().st_size > 0
+
+
+def test_a1_artifacts_do_not_count_as_outages():
+    """Regression from the first live run: a poll that times out on the dead node is
+    'unreachable' with an unknown master; it must not count as 'no master' or as a
+    master change, and the last green poll before detection is not 'green while down'."""
+    rows = [health.HealthRow(99, "green", 3, 12, 0, 0, 0, 100.0, "es02"),
+            health.HealthRow(100.01, "green", 3, 12, 0, 0, 0, 100.0, "es02"),   # not detected yet
+            health.HealthRow(102, "yellow", 2, 8, 4, 0, 0, 66.7, "es02"),
+            health.HealthRow(103, "unreachable", master=health.UNKNOWN_MASTER, error="ConnectionTimeout"),
+            health.HealthRow(104, "yellow", 2, 8, 4, 0, 0, 66.7, health.UNKNOWN_MASTER),
+            health.HealthRow(105, "yellow", 2, 8, 4, 0, 0, 66.7, "es02"),
+            health.HealthRow(221, "yellow", 3, 10, 0, 2, 0, 83.3, "es02"),
+            health.HealthRow(230, "green", 3, 12, 0, 0, 0, 100.0, "es02")]
+    ev = av.Events("A1", ["es03"], "es02", 90, T_KILL, T_RESTART, 240)
+    m = av.compute_metrics(rows, [], ev)
+    assert m["detect_s"] == 2 and m["green_while_down_s"] is None
+    assert m["no_master_polls"] == 0 and m["master_changes"] == [] and m["masters_seen"] == ["es02"]
+    assert m["red_or_unreachable_polls"] == 1
+    assert m["recovery_after_restart_s"] == 10
