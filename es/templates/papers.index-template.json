@@ -1,0 +1,12 @@
+{
+  "_meta": { "description": "Serving indices papers-v*, read through the `papers` alias (DESIGN.md §5)" },
+  "index_patterns": ["papers-*"],
+  "priority": 200,
+  "composed_of": ["scholar-settings", "scholar-mappings"],
+  "template": {
+    "settings": {
+      "number_of_shards": 3,
+      "number_of_replicas": 1
+    }
+  }
+}
