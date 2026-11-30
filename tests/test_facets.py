@@ -89,3 +89,33 @@ def test_live_facets_and_trends(live_es):
     assert narrowed["groups"][0][0] == f["groups"][0][0]
     t = facets.trends(live_es, Filters(), by="groups", top=3)
     assert len(t["years"]) == len(t["total"]) and len(t["series"]) <= 3
+
+
+def test_trends_body_with_keys_counts_exactly_those_keys_every_year():
+    body = facets.trends_body(Filters(), by="groups", top=4, keys=["physics", "cs", "math", "stat"])
+    terms = body["aggs"]["per_year"]["aggs"]["by"]["terms"]
+    assert terms == {"field": "groups", "size": 4, "include": ["physics", "cs", "math", "stat"]}
+
+
+class _TwoStepES:
+    """First call returns the overall top keys; second returns per-year counts."""
+
+    def __init__(self):
+        self.calls = []
+
+    def search(self, index, **body):
+        self.calls.append(body)
+        if len(self.calls) == 1:
+            return {"aggregations": {"top": {"buckets": [{"key": "cs"}, {"key": "stat"}]}}}
+        assert body["aggs"]["per_year"]["aggs"]["by"]["terms"]["include"] == ["cs", "stat"]
+        return {"aggregations": {
+            "top": {"buckets": [{"key": "cs"}, {"key": "stat"}]},
+            "per_year": {"buckets": [{"key_as_string": "2025", "doc_count": 9, "by": {"buckets": [
+                {"key": "cs", "doc_count": 8}, {"key": "stat", "doc_count": 1}]}}]}}}
+
+
+def test_trends_two_step_keeps_small_series():
+    """Regression from real data: a top-4 group missing from one year's own top-4 read as 0."""
+    es = _TwoStepES()
+    out = facets.trends(es, Filters(), by="groups", top=2, index="papers")
+    assert len(es.calls) == 2 and out["series"] == {"cs": [8], "stat": [1]}
