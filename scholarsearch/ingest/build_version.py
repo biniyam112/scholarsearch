@@ -97,8 +97,12 @@ def index_facts(es, index: str) -> dict[str, Any]:
 
 
 def field_disk_usage(es, index: str, fields: list[str]) -> dict[str, Any]:
+    import warnings
+
     try:
-        resp = es.indices.disk_usage(index=index, run_expensive_tasks=True)
+        with warnings.catch_warnings():  # _disk_usage is "technical preview"; we know, it is read-only
+            warnings.simplefilter("ignore")
+            resp = es.indices.disk_usage(index=index, run_expensive_tasks=True)
         return parse_field_disk_usage(resp, index, fields)
     except Exception as exc:  # expensive API: never fail the build over it
         return {"error": f"{type(exc).__name__}: {exc}"[:200]}
