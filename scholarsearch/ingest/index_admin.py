@@ -20,7 +20,7 @@ TEMPLATES_DIR = REPO_ROOT / "es" / "templates"
 SYNONYMS_FILE = REPO_ROOT / "es" / "synonyms" / "cs-synonyms.txt"
 
 SYNONYM_SET = "cs-synonyms"
-COMPONENT_TEMPLATES = ("scholar-settings", "scholar-mappings")
+COMPONENT_TEMPLATES = ("scholar-schema",)
 INDEX_TEMPLATES = ("papers", "bench")
 DEFAULT_ALIAS = "papers"
 

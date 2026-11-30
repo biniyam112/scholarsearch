@@ -153,9 +153,11 @@ class _Err503(Exception):
 def test_poll_once_ok_and_failures():
     r = health.poll_once(FakeHealthES())
     assert (r.status, r.nodes, r.unassigned, r.master, r.active_pct) == ("yellow", 2, 3, "es02", 76.9)
-    assert health.poll_once(FakeHealthES(fail=_Err503())).status == "red"
+    red = health.poll_once(FakeHealthES(fail=_Err503()))
+    assert (red.status, red.error, red.master) == ("red", health.NO_MASTER_ERROR, "")
     down = health.poll_once(FakeHealthES(fail=ConnectionError()))
     assert down.status == "unreachable" and down.error == "ConnectionError"
+    assert down.master == health.UNKNOWN_MASTER   # unknown, not "no master"
 
 
 def test_poller_thread_and_csv(tmp_path):
