@@ -42,7 +42,13 @@ def stop(nodes: list[str], dry_run: bool = False) -> str:
 
 
 def start(nodes: list[str], dry_run: bool = False) -> str:
-    return _run(compose_cmd("up", "-d", *nodes), dry_run)
+    """Start existing node containers.
+
+    Plain ``docker start``, not ``compose up``: compose would re-evaluate
+    es01's dependency on the one-shot ``setup`` container. The containers
+    exist once the cluster has been created with ``compose up``.
+    """
+    return _run(["docker", "start", *nodes], dry_run)
 
 
 def running_nodes() -> list[str]:
