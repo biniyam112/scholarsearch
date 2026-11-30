@@ -1,0 +1,129 @@
+# Benchmark query terms (T16). Replayed by scholarsearch.bench.queries.QueryMix.
+# Mixed across arXiv groups so per-shard term statistics vary like real traffic.
+# One query per line; edit only between experiment sets (record the git commit).
+large language models
+hallucination in language models
+retrieval augmented generation
+transformer attention mechanism
+graph neural networks
+reinforcement learning from human feedback
+convolutional neural network image classification
+generative adversarial networks
+diffusion models image synthesis
+contrastive self supervised learning
+federated learning privacy
+adversarial examples robustness
+knowledge distillation
+neural architecture search
+question answering benchmark
+machine translation low resource
+speech recognition end to end
+named entity recognition
+sentiment analysis
+recommender systems
+anomaly detection time series
+bayesian optimization
+variational autoencoder
+causal inference observational data
+differential privacy
+explainable artificial intelligence
+multi agent reinforcement learning
+point cloud segmentation
+object detection real time
+visual question answering
+code generation
+mixture of experts
+sparse attention long context
+continual learning catastrophic forgetting
+meta learning few shot
+quantum machine learning
+blockchain consensus protocol
+distributed consensus raft
+database query optimization
+key value store
+approximate nearest neighbor search
+inverted index compression
+web search ranking
+compiler optimization
+formal verification
+smart contracts security
+software defect prediction
+autonomous driving perception
+robot manipulation grasping
+simultaneous localization and mapping
+dark matter halo
+gravitational waves binary black hole
+cosmic microwave background
+exoplanet atmosphere
+neutron star equation of state
+galaxy formation simulation
+supernova light curves
+black hole information paradox
+string theory compactification
+quantum chromodynamics lattice
+higgs boson production
+neutrino oscillation
+topological insulator
+high temperature superconductivity
+bose einstein condensate
+quantum entanglement
+quantum error correction
+quantum computing algorithms
+spin glass
+graphene electronic properties
+turbulence simulation
+nonlinear dynamics chaos
+fluid dynamics navier stokes
+plasma confinement tokamak
+optical frequency comb
+riemann hypothesis
+prime number distribution
+elliptic curves
+algebraic geometry moduli spaces
+representation theory lie algebras
+random matrix theory
+stochastic differential equations
+optimal transport
+partial differential equations existence uniqueness
+graph coloring
+combinatorics extremal
+knot invariants
+convex optimization
+numerical linear algebra
+high dimensional statistics
+sparse regression lasso
+markov chain monte carlo
+bootstrap confidence intervals
+gaussian process regression
+survival analysis
+protein folding
+gene regulatory networks
+single cell rna sequencing
+epidemic modeling covid
+neural coding
+evolutionary dynamics
+option pricing volatility
+portfolio optimization
+market microstructure
+cryptocurrency price
+auction design
+mechanism design
+game theory equilibrium
+monetary policy
+labor economics
+wireless communication mimo
+signal processing compressed sensing
+image denoising
+power grid stability
+control theory model predictive control
+radar target detection
+hinton
+bengio
+lecun
+witten
+tao
+bert
+resnet
+lstm
+gpt
+yolo
