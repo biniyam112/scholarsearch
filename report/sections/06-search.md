@@ -24,7 +24,10 @@ Keyword and hybrid requests carry their facet aggregations in the same request:
 
 The filters sit in the query's filter context, so the counts describe every paper that matches the query under the current filters, not only the ten hits on screen. Hybrid search takes its counts from its keyword half. In vector mode, an aggregation would only count the k nearest neighbours, which would be misleading in a sidebar, so the app asks for facet counts separately with the same filters.
 
-Publication trends use a `date_histogram` on the publication date with a `terms` sub-aggregation, either by field or by category. Every series is aligned to the overall top categories, and years with no papers are filled with zeros, so the chart lines up. The Kibana dashboards (T18) use the same fields. They also add display names and "has DOI" / "has journal reference" splits as runtime fields, which are computed at query time and cost no index space or mapping change.
+Publication trends use a `date_histogram` on the publication date with a `terms` sub-aggregation, either by field or by category.
+- **Two requests, not one:** the first finds the overall top categories, and the second counts exactly those categories in every year (an `include` list).
+- **Why:** the obvious single request keeps each year's *own* top N. On real data that silently dropped Statistics from 2023–2026, because it fell outside those years' own top four, and the chart drew it as zero.
+- **Alignment:** years with no papers are filled with zeros, so the series line up. The Kibana dashboards (T18) use the same fields. They also add display names and "has DOI" / "has journal reference" splits as runtime fields, which are computed at query time and cost no index space or mapping change.
 
 Author facets show a benefit of cleaning author names at ingestion (Section 4.1). TeX-accented spellings such as `Schr\"odinger` are converted to Unicode, so they merge with the plain spelling into one bucket. A counter-example is still possible: authors who appear under different forms of their name (initials versus full first name) stay in separate buckets, because we don't do author disambiguation (Section 11).
 

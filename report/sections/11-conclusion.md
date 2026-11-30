@@ -17,6 +17,9 @@
 - **Aliases and versioned indices:** a schema change becomes a build-then-switch operation with no downtime and a one-call rollback.
 - **Defaults that shape availability:** settings like `delayed_timeout` directly shape what an outage looks like, so they belong in an availability experiment.
 - **Test against a real cluster early:** several behaviours only showed up on a live cluster. One was component-template validation. Another was runtime scripts that can't read text fields. A third was Elasticsearch not seeing the host disk from inside Docker.
+- **Test against real data, not only a sample:** a per-year top-N aggregation silently dropped a whole field from the trend chart, and only real data showed it.
+- **Runtime fields read `_source` for text fields:** a query-time field computed from a text field has to read every document's stored source. A plain `exists` filter answers the same question from the index, several times faster.
+- **Kibana objects as code:** create them through the API rather than by importing them. Hand-built saved objects without a version stamp go through Kibana's legacy upgrade steps on import, and those fail on modern Lens visualizations.
 
 ## 11.3 Limitations
 

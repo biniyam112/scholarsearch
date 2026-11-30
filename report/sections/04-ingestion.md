@@ -2,7 +2,7 @@
 
 <!-- Owner: Biniyam. Sources: scholarsearch/ingest/{clean,load,build_version}.py, results/ingest/*.json. -->
 
-The arXiv snapshot is a `[TBD: X GB]` JSON Lines file with `[TBD: N]` records (Section 5). Ingestion streams it one line at a time, so memory use stays flat however large the file is. Each record is turned into a document by a pure, unit-tested cleaning function, and the documents are sent with the Bulk API.
+The arXiv snapshot is a 5.7 GB JSON Lines file (5,744,291,988 bytes) with 3,269,967 records (Section 5). Ingestion streams it one line at a time, so memory use stays flat however large the file is. Each record is turned into a document by a pure, unit-tested cleaning function, and the documents are sent with the Bulk API.
 
 ## 4.1 Cleaning
 
@@ -19,6 +19,11 @@ The source has several quirks that the cleaning step resolves:
 | Missing values | field omitted |
 
 The same cleaning function feeds the PostgreSQL baseline (Section 10), so both systems hold identical data.
+
+On a 250,000-paper real subset:
+- **Invalid records:** none (no record lacked an ID, a title or a category).
+- **Unknown archives:** none, so the taxonomy table covers every archive in the corpus, including the retired ones.
+- **Rejected documents:** none. The strict mapping rejected nothing, which confirms that every field the cleaning function produces is in the schema.
 
 ## 4.2 Bulk loading
 

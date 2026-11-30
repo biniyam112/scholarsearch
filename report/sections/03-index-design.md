@@ -13,7 +13,7 @@ Elasticsearch has no joins, so we modeled the data around the queries rather tha
 
 A facet by broad research field is then a plain `terms` aggregation, with no lookup. The mapping from category codes to display names never changes per paper, so it lives in the application instead.
 
-**Authors as a flat array, not `nested`.** A `nested` mapping keeps each object's fields together (one author's first and last name) by indexing every object as a separate, hidden Lucene document. Our queries only ever filter or facet on a whole author name. They never combine two attributes of the same author. A flat keyword array therefore answers every query we need. The nested version would cost about `[TBD: 4.x]` extra Lucene documents per paper (the mean number of authors, from Section 5), and every author query would need nested query syntax.
+**Authors as a flat array, not `nested`.** A `nested` mapping keeps each object's fields together (one author's first and last name) by indexing every object as a separate, hidden Lucene document. Our queries only ever filter or facet on a whole author name. They never combine two attributes of the same author. A flat keyword array therefore answers every query we need. The nested version would cost about 4.8 extra Lucene documents per paper, the mean number of authors (Section 5). For the 3.27M papers, that's roughly 16 million hidden documents, and every author query would need nested query syntax.
 
 **Missing values are omitted.** Fields such as `doi`, `journal_ref` and `comments` are often empty in arXiv. We leave them out of the document instead of storing `null`, so an `exists` query reliably means "has a DOI". A flexible schema handles this sparsity naturally.
 
@@ -60,7 +60,7 @@ We first split analysis and mapping into two component templates, but the first 
 
 **Schema changes.** A new schema version is built as a new index (`papers-v2`) next to the live one. The alias is then switched in a single atomic call, under live search load. We measured `[TBD: 0]` failed requests during the switch (`results/index_versions/papers-v2.json`), and rolling back means switching the alias back.
 
-**Shard count.** Elastic recommends shards of 10–50 GB. Our full index is about `[TBD: X GB]` of primary data, so a single shard would fit within that guidance. We still use **3 primary shards with 1 replica each**:
+**Shard count.** Elastic recommends shards of 10–50 GB. On the real data, one paper takes about 2.7 KB of primary storage (2,705 bytes, measured on a 250k-paper load before a force merge). The full index is therefore about 8.8 GB of primary data `[TBD: measured value from the full load]`, so a single shard would fit within that guidance. We still use **3 primary shards with 1 replica each**:
 - Every node holds data and takes part in every search.
 - Any single node can fail without data loss.
 
