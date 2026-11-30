@@ -1,0 +1,111 @@
+# ScholarSearch computer-science synonym set (T05).
+#
+# Loaded into Elasticsearch by es/setup.py (T04) via the Synonyms API as the set
+# "cs-synonyms", then referenced by the `cs_synonyms` (synonym_graph, updateable)
+# filter in the `en_search` analyzer (DESIGN.md §4.1). Search-time only, so
+# editing this set never requires reindexing (see README.md in this folder).
+#
+# Format: Solr synonyms. One rule per line; comma-separated terms are mutually
+# equivalent. Multi-word synonyms rely on synonym_graph for correct phrase
+# handling.
+#
+# Rules for editing (DESIGN.md §4.1):
+#   - lowercase
+#   - UNSTEMMED  (the stemmer runs after synonyms and reduces both sides alike)
+#   - NO stop words in any term (a, an, and, of, the, to, in, on, for, ...),
+#     because stop words are removed before this filter and the rule would never
+#     match. Prefer "area under curve" over "area under the curve".
+#   - no hyphenated single tokens; write "q network", not "q-network".
+
+# --- Machine learning / deep learning ---
+ml, machine learning
+dl, deep learning
+ai, artificial intelligence
+nn, neural network
+dnn, deep neural network
+cnn, convolutional neural network, convnet
+rnn, recurrent neural network
+lstm, long short term memory
+gru, gated recurrent unit
+gan, generative adversarial network
+vae, variational autoencoder
+mlp, multilayer perceptron
+relu, rectified linear unit
+bn, batch normalization
+svm, support vector machine
+pca, principal component analysis
+mle, maximum likelihood estimation
+mcmc, markov chain monte carlo
+em, expectation maximization
+mlops, machine learning operations
+
+# --- Optimization / training ---
+sgd, stochastic gradient descent
+gd, gradient descent
+elbo, evidence lower bound
+nce, noise contrastive estimation
+kl, kullback leibler divergence
+
+# --- Natural language processing ---
+nlp, natural language processing
+llm, large language model
+lm, language model
+ner, named entity recognition
+mt, machine translation
+nmt, neural machine translation
+qa, question answering
+rag, retrieval augmented generation
+asr, automatic speech recognition, speech recognition
+tts, speech synthesis
+bert, bidirectional encoder representations from transformers
+gpt, generative pretrained transformer
+
+# --- Computer vision ---
+cv, computer vision
+ocr, optical character recognition
+gnn, graph neural network
+vit, vision transformer
+iou, intersection over union
+nerf, neural radiance fields
+
+# --- Reinforcement learning ---
+rl, reinforcement learning
+drl, deep reinforcement learning
+mdp, markov decision process
+rlhf, reinforcement learning from human feedback
+dqn, deep q network
+
+# --- Information retrieval / databases / systems ---
+ir, information retrieval
+knn, k nearest neighbors
+ann, approximate nearest neighbor, approximate nearest neighbors
+rrf, reciprocal rank fusion
+bm25, okapi bm25
+tfidf, term frequency inverse document frequency
+db, database
+dbms, database management system
+gpu, graphics processing unit
+tpu, tensor processing unit
+cpu, central processing unit
+hpc, high performance computing
+
+# --- Privacy / security / distributed ---
+fl, federated learning
+zkp, zero knowledge proof
+smpc, secure multiparty computation
+pki, public key infrastructure
+
+# --- Evaluation metrics ---
+auc, area under curve
+roc, receiver operating characteristic
+
+# --- Spelling variants (British / American) ---
+optimisation, optimization
+normalisation, normalization
+visualisation, visualization
+regularisation, regularization
+parameterisation, parameterization
+modelling, modeling
+labelling, labeling
+neighbour, neighbor
+behaviour, behavior
