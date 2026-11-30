@@ -1,0 +1,30 @@
+# Review routing for ScholarSearch (see docs/TASKS.md). Last matching rule wins.
+*                                   @biniyam112 @bekiTil
+
+# Biniyam: cluster, storage, write path, analytics, benchmarks
+/cluster/                           @biniyam112
+/es/templates/                      @biniyam112
+/es/setup.py                        @biniyam112
+/scholarsearch/ingest/              @biniyam112
+/scholarsearch/search/facets.py     @biniyam112
+/scholarsearch/search/autocomplete.py @biniyam112
+/kibana/                            @biniyam112
+/bench/                             @biniyam112
+
+# Bereket: data, read path, vectors, app, baseline, evaluation
+/es/synonyms/                       @bekiTil
+/scholarsearch/embed/               @bekiTil
+/scholarsearch/search/              @bekiTil
+/app/                               @bekiTil
+/baseline_pg/                       @bekiTil
+/eval/                              @bekiTil
+
+# Re-assert Biniyam's files inside Bereket's search/ folder
+/scholarsearch/search/facets.py     @biniyam112
+/scholarsearch/search/autocomplete.py @biniyam112
+
+# Shared contracts: both must review
+/docs/DESIGN.md                     @biniyam112 @bekiTil
+/scholarsearch/models.py            @biniyam112 @bekiTil
+/scholarsearch/config.py            @biniyam112 @bekiTil
+/es/templates/                      @biniyam112 @bekiTil
