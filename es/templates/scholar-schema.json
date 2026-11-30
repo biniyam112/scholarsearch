@@ -1,0 +1,148 @@
+{
+  "_meta": {
+    "description": "ScholarSearch schema: analysis (DESIGN.md §4.1) + paper mapping (DESIGN.md §3.3). One component on purpose: Elasticsearch validates each component template on its own, so the mapping must ship with the analyzers it references.",
+    "schema": "v1"
+  },
+  "template": {
+    "settings": {
+      "analysis": {
+        "filter": {
+          "english_stop": {
+            "type": "stop",
+            "stopwords": "_english_"
+          },
+          "english_stemmer": {
+            "type": "stemmer",
+            "language": "english"
+          },
+          "english_possessive_stemmer": {
+            "type": "stemmer",
+            "language": "possessive_english"
+          },
+          "cs_synonyms": {
+            "type": "synonym_graph",
+            "synonyms_set": "cs-synonyms",
+            "updateable": true
+          }
+        },
+        "analyzer": {
+          "en_index": {
+            "tokenizer": "standard",
+            "filter": [
+              "english_possessive_stemmer",
+              "lowercase",
+              "english_stop",
+              "english_stemmer"
+            ]
+          },
+          "en_search": {
+            "tokenizer": "standard",
+            "filter": [
+              "english_possessive_stemmer",
+              "lowercase",
+              "english_stop",
+              "cs_synonyms",
+              "english_stemmer"
+            ]
+          },
+          "name": {
+            "tokenizer": "standard",
+            "filter": [
+              "lowercase",
+              "asciifolding"
+            ]
+          }
+        }
+      }
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "arxiv_id": {
+          "type": "keyword"
+        },
+        "title": {
+          "type": "text",
+          "analyzer": "en_index",
+          "search_analyzer": "en_search",
+          "fields": {
+            "exact": {
+              "type": "text",
+              "analyzer": "standard"
+            }
+          }
+        },
+        "title_suggest": {
+          "type": "search_as_you_type",
+          "max_shingle_size": 3
+        },
+        "abstract": {
+          "type": "text",
+          "analyzer": "en_index",
+          "search_analyzer": "en_search"
+        },
+        "authors": {
+          "type": "text",
+          "analyzer": "name",
+          "fields": {
+            "keyword": {
+              "type": "keyword",
+              "ignore_above": 256
+            }
+          }
+        },
+        "categories": {
+          "type": "keyword"
+        },
+        "primary_category": {
+          "type": "keyword"
+        },
+        "archives": {
+          "type": "keyword"
+        },
+        "groups": {
+          "type": "keyword"
+        },
+        "published": {
+          "type": "date"
+        },
+        "updated": {
+          "type": "date"
+        },
+        "year": {
+          "type": "short"
+        },
+        "version_count": {
+          "type": "short"
+        },
+        "doi": {
+          "type": "keyword"
+        },
+        "journal_ref": {
+          "type": "text"
+        },
+        "comments": {
+          "type": "text",
+          "index": false
+        },
+        "license": {
+          "type": "keyword"
+        },
+        "has_embedding": {
+          "type": "boolean"
+        },
+        "embedding": {
+          "type": "dense_vector",
+          "dims": 384,
+          "index": true,
+          "similarity": "dot_product",
+          "index_options": {
+            "type": "int8_hnsw",
+            "m": 16,
+            "ef_construction": 100
+          }
+        }
+      }
+    }
+  }
+}

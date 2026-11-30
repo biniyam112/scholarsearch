@@ -1,8 +1,14 @@
 {
-  "_meta": { "description": "Benchmark indices bench-{docs}-{p}p{r}r-n{nodes}; shards/replicas are set per run at creation (DESIGN.md §8.2)" },
-  "index_patterns": ["bench-*"],
+  "_meta": {
+    "description": "Benchmark indices bench-{docs}-{p}p{r}r-n{nodes}; shards/replicas are set per run at creation (DESIGN.md §8.2)"
+  },
+  "index_patterns": [
+    "bench-*"
+  ],
   "priority": 200,
-  "composed_of": ["scholar-settings", "scholar-mappings"],
+  "composed_of": [
+    "scholar-schema"
+  ],
   "template": {
     "settings": {
       "number_of_shards": 3,
