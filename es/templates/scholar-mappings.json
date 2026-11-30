@@ -1,0 +1,38 @@
+{
+  "_meta": { "description": "ScholarSearch paper document schema (DESIGN.md §3.3)", "schema": "v1" },
+  "template": {
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "arxiv_id":         { "type": "keyword" },
+        "title": {
+          "type": "text", "analyzer": "en_index", "search_analyzer": "en_search",
+          "fields": { "exact": { "type": "text", "analyzer": "standard" } }
+        },
+        "title_suggest":    { "type": "search_as_you_type", "max_shingle_size": 3 },
+        "abstract":         { "type": "text", "analyzer": "en_index", "search_analyzer": "en_search" },
+        "authors": {
+          "type": "text", "analyzer": "name",
+          "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } }
+        },
+        "categories":       { "type": "keyword" },
+        "primary_category": { "type": "keyword" },
+        "archives":         { "type": "keyword" },
+        "groups":           { "type": "keyword" },
+        "published":        { "type": "date" },
+        "updated":          { "type": "date" },
+        "year":             { "type": "short" },
+        "version_count":    { "type": "short" },
+        "doi":              { "type": "keyword" },
+        "journal_ref":      { "type": "text" },
+        "comments":         { "type": "text", "index": false },
+        "license":          { "type": "keyword" },
+        "has_embedding":    { "type": "boolean" },
+        "embedding": {
+          "type": "dense_vector", "dims": 384, "index": true, "similarity": "dot_product",
+          "index_options": { "type": "int8_hnsw", "m": 16, "ef_construction": 100 }
+        }
+      }
+    }
+  }
+}
