@@ -177,7 +177,7 @@ def test_resize_dry_run_plans_voting_exclusions():
     assert acts[1] == "POST _cluster/voting_config_exclusions?node_names=es02,es03"
     assert acts[2].endswith("stop es02 es03")
     grow = docker_ctl.resize(es=None, n=3, dry_run=True)
-    assert grow[0].endswith("up -d es01 es02 es03")
+    assert grow[0] == "docker start es01 es02 es03"
     assert grow[1:] == ["DELETE _cluster/voting_config_exclusions",
                         "PUT _cluster/settings cluster.routing.allocation.exclude._name=null"]
     with pytest.raises(ValueError):
