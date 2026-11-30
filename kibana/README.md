@@ -59,6 +59,9 @@ git add kibana/dashboards.ndjson
 
 ## Notes
 
+- **Lean 512 MB clusters:** with 250k real papers, the 7 panels load at once and all hit Kibana's search timeout. Each panel renders correctly on its own (checked in the Lens editor). View the whole dashboard on the benchmark profile (1 GB heaps or more).
+- **Journal panel:** it uses KQL filters (`journal_ref:*` / `not journal_ref:*`), not the `has_journal_ref` runtime field. That field reads `_source` for every paper, because `journal_ref` is a text field: 14.3 s against 4.7 s on 250k papers. Don't build new panels on `has_journal_ref`.
+
 - Point the data view at the **alias** (`papers`), not at `papers-v1`. After T13 swaps the alias to `papers-v2`, the dashboards follow automatically.
 - Panel 1's distinct-author count uses the `cardinality` aggregation (HyperLogLog++). It's approximate, so say so in the report.
 - Kibana needs about 1 GB of RAM. Stop it during benchmark runs (see `bench/README.md`).

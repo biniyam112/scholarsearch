@@ -152,6 +152,9 @@ def test_lens_panels_use_mapped_or_runtime_fields_and_valid_accessors():
         cols = layer["columns"]
         assert layer["columnOrder"] == list(cols)
         for c in cols.values():
+            if c["operationType"] == "filters":   # KQL buckets, no source field
+                assert all(flt["input"]["language"] == "kuery" for flt in c["params"]["filters"])
+                continue
             f = c["sourceField"]
             assert f == "___records___" or f in runtime or f.split(".")[0] in mapped, f
             if c["operationType"] == "terms":
@@ -169,3 +172,12 @@ def test_bulk_create_raises_on_object_errors():
     k = kb.Kibana(url="http://localhost:5601", password="pw", opener=opener)
     with pytest.raises(RuntimeError, match="bulk create failed"):
         k.bulk_create([{"type": "lens", "id": "a", "attributes": {}}, {"type": "lens", "id": "b", "attributes": {}}])
+
+
+def test_no_panel_uses_the_source_reading_runtime_field():
+    """has_journal_ref reads _source per document (14 s on 250k papers); panels use KQL filters instead."""
+    from scholarsearch import kibana_dashboard as kd
+
+    used = {c.get("sourceField") for o in kd.panels()
+            for c in o["attributes"]["state"]["datasourceStates"]["formBased"]["layers"][kd.LAYER]["columns"].values()}
+    assert "has_journal_ref" not in used

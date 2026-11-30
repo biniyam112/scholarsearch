@@ -38,6 +38,14 @@ def col_terms(field: str, label: str, size: int, order_by: str) -> dict[str, Any
                        "parentFormat": {"id": "terms"}}}
 
 
+def col_filters(label: str, buckets: list[tuple[str, str]]) -> dict[str, Any]:
+    """Buckets from KQL filters (e.g. ``journal_ref:*``): indexed exists queries, no scripts."""
+    return {"label": label, "customLabel": True, "dataType": "string", "operationType": "filters",
+            "isBucketed": True, "scale": "ordinal",
+            "params": {"filters": [{"input": {"query": q, "language": "kuery"}, "label": lab}
+                                   for lab, q in buckets]}}
+
+
 def col_count(label: str = "Papers") -> dict[str, Any]:
     return {"label": label, "customLabel": True, "dataType": "number", "operationType": "count",
             "sourceField": "___records___", "isBucketed": False, "scale": "ratio", "params": {"emptyAsNull": False}}
@@ -103,8 +111,13 @@ def panels() -> list[dict[str, Any]]:
     out.append(_xy("ss-doi-coverage", "DOI coverage over time", "bar_percentage_stacked",
                    {"x": col_date_year(), "s": col_terms("has_doi", "DOI", 2, "y"), "y": col_count()},
                    x="x", y="y", split="s"))
+    # journal_ref is a text field: the has_journal_ref runtime field must read _source for every paper
+    # (14.3 s on 250k papers, lean cluster). An indexed exists query via KQL filters took 4.7 s (~3x).
     out.append(_xy("ss-journal-vs-preprint", "Journal-published vs preprint only", "bar_percentage_stacked",
-                   {"x": col_date_year(), "s": col_terms("has_journal_ref", "Status", 2, "y"), "y": col_count()},
+                   {"x": col_date_year(),
+                    "s": col_filters("Status", [("Journal ref", "journal_ref:*"),
+                                                ("Preprint only", "not journal_ref:*")]),
+                    "y": col_count()},
                    x="x", y="y", split="s"))
     return out
 
