@@ -1,0 +1,25 @@
+# data and generated artifacts
+data/
+results/raw/
+*.parquet
+*.npy
+
+# cluster secrets
+.env
+cluster/certs/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# editors / OS / local tool config
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/
