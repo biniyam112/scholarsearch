@@ -35,9 +35,9 @@ from scholarsearch.bench import docker_ctl, envinfo, loadgen
 RESULTS = envinfo.REPO_ROOT / "results" / "scalability"
 INGEST_RESULTS = envinfo.REPO_ROOT / "results" / "ingest"
 
-DOCS = {"250k": 250_000, "1m": 1_000_000, "full": 3_200_000}  # 'full' is approximate (T03 records the exact count)
-# measured later by T07; used only for the disk estimate in `plan`
-EST_BYTES_PER_DOC = 1_600
+DOCS = {"250k": 250_000, "1m": 1_000_000, "full": 3_269_967}  # full = snapshot record count (docs/data-profile.md)
+# primary bytes per paper measured on the real 250k load (2,705 B, before force merge); disk estimates only
+EST_BYTES_PER_DOC = 2_705
 
 CSV_FIELDS = ["timestamp", "sets", "index", "subset", "docs", "shards", "replicas", "nodes", "repeat",
               "ingest_docs_per_sec", "ingest_seconds", "docs_failed", "pri_store_bytes", "bytes_per_doc",
