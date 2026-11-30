@@ -1,0 +1,172 @@
+# ScholarSearch cluster: 3 Elasticsearch nodes + Kibana (T02, DESIGN.md §6.1).
+#
+# Based on Elastic's official multi-node Docker Compose example for 9.x:
+# security stays on, a one-shot `setup` container generates a CA and per-node
+# TLS certificates, then sets the kibana_system password.
+#
+# Differences from the official example (all deliberate):
+#   - certs are bind-mounted to ./certs (gitignored) so the Python client can
+#     read ca/ca.crt (ES_CA_CERT in .env)
+#   - every node publishes its HTTP port on 127.0.0.1 (9200/9201/9202), so the
+#     client knows all three nodes and survives losing one (DESIGN.md §8.3)
+#   - heap is set explicitly (ES_HEAP) and capped below 50% of MEM_LIMIT
+#   - license pinned to basic
+#
+# Run from the repo root:
+#   docker compose --env-file .env -f cluster/docker-compose.yml up -d
+
+x-es-node: &es-node
+  image: docker.elastic.co/elasticsearch/elasticsearch:${STACK_VERSION}
+  mem_limit: ${MEM_LIMIT}
+  ulimits:
+    memlock: { soft: -1, hard: -1 }
+  restart: "no"
+
+x-es-env: &es-env
+  cluster.name: ${CLUSTER_NAME}
+  cluster.initial_master_nodes: es01,es02,es03
+  ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+  ES_JAVA_OPTS: -Xms${ES_HEAP} -Xmx${ES_HEAP}
+  bootstrap.memory_lock: "true"
+  node.roles: master,data,ingest
+  xpack.license.self_generated.type: basic
+  xpack.security.enabled: "true"
+  xpack.security.http.ssl.enabled: "true"
+  xpack.security.http.ssl.certificate_authorities: certs/ca/ca.crt
+  xpack.security.transport.ssl.enabled: "true"
+  xpack.security.transport.ssl.certificate_authorities: certs/ca/ca.crt
+  xpack.security.transport.ssl.verification_mode: certificate
+
+x-es-healthcheck: &es-healthcheck
+  test: ["CMD-SHELL", "curl -s --cacert config/certs/ca/ca.crt https://localhost:9200 | grep -q 'missing authentication credentials'"]
+  interval: 10s
+  timeout: 10s
+  retries: 120
+
+services:
+  setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${STACK_VERSION}
+    volumes:
+      - ./certs:/usr/share/elasticsearch/config/certs
+    user: "0"
+    command: >
+      bash -c '
+        if [ x${ELASTIC_PASSWORD} == x ]; then
+          echo "Set ELASTIC_PASSWORD in .env"; exit 1;
+        elif [ x${KIBANA_PASSWORD} == x ]; then
+          echo "Set KIBANA_PASSWORD in .env"; exit 1;
+        fi;
+        if [ ! -f config/certs/ca.zip ]; then
+          echo "Creating CA";
+          bin/elasticsearch-certutil ca --silent --pem -out config/certs/ca.zip;
+          unzip -o config/certs/ca.zip -d config/certs;
+        fi;
+        if [ ! -f config/certs/certs.zip ]; then
+          echo "Creating node certificates";
+          printf "instances:\n" > config/certs/instances.yml;
+          for n in es01 es02 es03; do
+            printf "  - name: $$n\n    dns: [$$n, localhost]\n    ip: [127.0.0.1]\n" >> config/certs/instances.yml;
+          done;
+          bin/elasticsearch-certutil cert --silent --pem -out config/certs/certs.zip --in config/certs/instances.yml --ca-cert config/certs/ca/ca.crt --ca-key config/certs/ca/ca.key;
+          unzip -o config/certs/certs.zip -d config/certs;
+        fi;
+        echo "Waiting for Elasticsearch";
+        until curl -s --cacert config/certs/ca/ca.crt https://es01:9200 | grep -q "missing authentication credentials"; do sleep 10; done;
+        echo "Setting kibana_system password";
+        until curl -s -X POST --cacert config/certs/ca/ca.crt -u "elastic:${ELASTIC_PASSWORD}" -H "Content-Type: application/json" https://es01:9200/_security/user/kibana_system/_password -d "{\"password\":\"${KIBANA_PASSWORD}\"}" | grep -q "^{}"; do sleep 10; done;
+        echo "All done";
+      '
+    healthcheck:
+      test: ["CMD-SHELL", "[ -f config/certs/es03/es03.crt ]"]
+      interval: 1s
+      timeout: 5s
+      retries: 120
+
+  es01:
+    <<: *es-node
+    container_name: es01
+    depends_on:
+      setup: { condition: service_healthy }
+    volumes:
+      - ./certs:/usr/share/elasticsearch/config/certs
+      - esdata01:/usr/share/elasticsearch/data
+    ports:
+      - ${ES_PORT}:9200
+    environment:
+      <<: *es-env
+      node.name: es01
+      discovery.seed_hosts: es02,es03
+      xpack.security.http.ssl.key: certs/es01/es01.key
+      xpack.security.http.ssl.certificate: certs/es01/es01.crt
+      xpack.security.transport.ssl.key: certs/es01/es01.key
+      xpack.security.transport.ssl.certificate: certs/es01/es01.crt
+    healthcheck: *es-healthcheck
+
+  es02:
+    <<: *es-node
+    container_name: es02
+    depends_on: [es01]
+    volumes:
+      - ./certs:/usr/share/elasticsearch/config/certs
+      - esdata02:/usr/share/elasticsearch/data
+    ports:
+      - ${ES02_PORT}:9200
+    environment:
+      <<: *es-env
+      node.name: es02
+      discovery.seed_hosts: es01,es03
+      xpack.security.http.ssl.key: certs/es02/es02.key
+      xpack.security.http.ssl.certificate: certs/es02/es02.crt
+      xpack.security.transport.ssl.key: certs/es02/es02.key
+      xpack.security.transport.ssl.certificate: certs/es02/es02.crt
+    healthcheck: *es-healthcheck
+
+  es03:
+    <<: *es-node
+    container_name: es03
+    depends_on: [es02]
+    volumes:
+      - ./certs:/usr/share/elasticsearch/config/certs
+      - esdata03:/usr/share/elasticsearch/data
+    ports:
+      - ${ES03_PORT}:9200
+    environment:
+      <<: *es-env
+      node.name: es03
+      discovery.seed_hosts: es01,es02
+      xpack.security.http.ssl.key: certs/es03/es03.key
+      xpack.security.http.ssl.certificate: certs/es03/es03.crt
+      xpack.security.transport.ssl.key: certs/es03/es03.key
+      xpack.security.transport.ssl.certificate: certs/es03/es03.crt
+    healthcheck: *es-healthcheck
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${STACK_VERSION}
+    container_name: kibana
+    depends_on:
+      es01: { condition: service_healthy }
+      es02: { condition: service_healthy }
+      es03: { condition: service_healthy }
+    volumes:
+      - ./certs:/usr/share/kibana/config/certs
+      - kibanadata:/usr/share/kibana/data
+    ports:
+      - ${KIBANA_PORT}:5601
+    environment:
+      SERVERNAME: kibana
+      ELASTICSEARCH_HOSTS: https://es01:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_PASSWORD}
+      ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES: config/certs/ca/ca.crt
+    mem_limit: ${KB_MEM_LIMIT}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -I http://localhost:5601 | grep -q 'HTTP/1.1 302 Found'"]
+      interval: 10s
+      timeout: 10s
+      retries: 120
+
+volumes:
+  esdata01:
+  esdata02:
+  esdata03:
+  kibanadata:
