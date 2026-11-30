@@ -12,7 +12,7 @@ from scholarsearch.ingest import index_admin as ia
 from scholarsearch.ingest.load import Stats, iter_actions, iter_jsonl
 
 FIXTURE = Path(__file__).parent / "fixtures" / "arxiv_sample.jsonl"
-MAPPED = set(ia.load_json("scholar-mappings.json")["template"]["mappings"]["properties"])
+MAPPED = set(ia.load_json("scholar-schema.json")["template"]["mappings"]["properties"])
 
 
 @pytest.fixture(scope="module")

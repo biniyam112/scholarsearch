@@ -1,8 +1,14 @@
 {
-  "_meta": { "description": "Serving indices papers-v*, read through the `papers` alias (DESIGN.md §5)" },
-  "index_patterns": ["papers-*"],
+  "_meta": {
+    "description": "Serving indices papers-v*, read through the `papers` alias (DESIGN.md §5)"
+  },
+  "index_patterns": [
+    "papers-*"
+  ],
   "priority": 200,
-  "composed_of": ["scholar-settings", "scholar-mappings"],
+  "composed_of": [
+    "scholar-schema"
+  ],
   "template": {
     "settings": {
       "number_of_shards": 3,

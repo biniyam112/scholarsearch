@@ -21,6 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+bench = ["matplotlib>=3.8"]  # experiment plots (T22, T23)
 
 [tool.setuptools.packages.find]
 include = ["scholarsearch*"]

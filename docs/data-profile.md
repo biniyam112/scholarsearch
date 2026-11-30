@@ -6,9 +6,10 @@ embedding subset (T12). The archive → group taxonomy lives in
 built by [`scholarsearch/subsets.py`](../scholarsearch/subsets.py); the numbers
 below are produced by [`scholarsearch/profile_data.py`](../scholarsearch/profile_data.py).
 
-> **Status:** scripts landed; the measured numbers are filled in once the
-> snapshot is downloaded (it is ~4 GB and gitignored — not committed). Run the
-> three commands under "Reproduce" and paste the generated section in.
+> **Status:** measured numbers filled in from the snapshot below. The one
+> remaining item is the MiniLM word-piece length check (% of abstracts over
+> 256 tokens), skipped here to avoid the ~3 GB torch/transformers install on a
+> near-full disk; re-run `profile_data.py --word-pieces` to add it.
 
 ## Get the snapshot
 
@@ -18,10 +19,10 @@ The dataset is the arXiv metadata snapshot (Cornell University, CC0). Download
 
 | Field | Value |
 |---|---|
-| Snapshot date | _pending_ |
-| Record count | _pending_ |
-| File size | _pending_ |
-| SHA-256 (optional) | _pending_ |
+| Snapshot date | 2026-11-30 (downloaded; Kaggle `Cornell-University/arxiv`, CC0) |
+| Record count | 3,269,967 |
+| File size | 5.3 GB (5,744,291,988 bytes) |
+| SHA-256 (optional) | not computed |
 
 ## What we profile and why
 
@@ -65,3 +66,50 @@ python -m scholarsearch.profile_data \
 ```
 
 <!-- The "## Measured profile" section is appended here by profile_data.py. -->
+
+## Measured profile
+
+- Snapshot file: `arxiv-metadata-oai-snapshot.json` (5,744 MB)
+- Records: **3,269,967**
+
+### Null rate
+
+| Field | Null % |
+|---|---|
+| `doi` | 58.7% |
+| `journal-ref` | 70.1% |
+| `comments` | 28.4% |
+| `license` | 13.8% |
+
+### Authors / categories per paper
+
+- Authors: max **3435**, p99 **24**, mean 4.8
+- Categories: max **13**, mean 1.7
+
+### Primary category by group
+
+| Group | Papers |
+|---|---|
+| physics | 1,563,262 |
+| cs | 863,954 |
+| math | 626,125 |
+| eess | 85,630 |
+| stat | 67,716 |
+| q-bio | 35,803 |
+| q-fin | 14,031 |
+| econ | 13,446 |
+
+### categories[0] spot-check (verify against arxiv.org)
+
+| arXiv id | categories |
+|---|---|
+| 0704.0001 | hep-ph |
+| 0704.0002 | math.CO cs.CG |
+| 0704.0003 | physics.gen-ph |
+| 0704.0004 | math.CO |
+| 0704.0005 | math.CA math.FA |
+| 0704.0006 | cond-mat.mes-hall |
+| 0704.0007 | gr-qc |
+| 0704.0008 | cond-mat.mtrl-sci |
+| 0704.0009 | astro-ph |
+| 0704.0010 | math.CO |
