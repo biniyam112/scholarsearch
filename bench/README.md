@@ -40,3 +40,53 @@ Polls once per second with a 2 s timeout and no client retries. Each row records
 - Stop Kibana during benchmarks (`docker compose ... stop kibana`), so it doesn't compete for memory.
 - Keep everything fixed except the variable under test: `ES_HEAP`, client count, duration, seed and the terms file. Every summary records them.
 - Run each configuration at least twice. Report the median, and mention any outlier.
+
+## Scalability runs (T22)
+
+```powershell
+pip install -e .[bench]                                        # matplotlib for plots
+python -m scholarsearch.bench.scalability plan                 # run matrix + disk estimate
+python -m scholarsearch.bench.scalability run --set S1 --dry-run
+python -m scholarsearch.bench.scalability run --set S1 --repeats 2 --clients 8 --duration 120
+python -m scholarsearch.bench.plots scalability                # results/scalability/s1.png, s2.png, s3.png
+```
+
+- **The run matrix (DESIGN §8.2):**
+  - S1 varies the data size (250k / 1M / full) with 3 nodes and 3p/1r.
+  - S2 varies the primary shards (1 / 3 / 6) with 1M docs.
+  - S3 varies the node count (1 / 2 / 3) with 1M docs and **0 replicas**.
+  - `bench-1m-3p1r-n3` is shared by S1 and S2, so it runs once.
+- **Each run:**
+  1. resizes the cluster
+  2. loads a **fresh** bench index with production settings (`--prod-settings`), so indexing throughput reflects a live cluster
+  3. replays the query mix `--repeats` times and appends one row per repeat to `results/scalability/runs.csv`
+  4. deletes the index (`--keep` keeps it)
+- **Disk:** run `plan` first. The full-size index with a replica needs roughly 10 GB more on `C:`.
+- **Requires:** T07 ingestion and T03 subset lists (`data/subsets/ids-*.txt`).
+
+## Availability runs (T23)
+
+```powershell
+python -m scholarsearch.bench.availability run --scenario A1 --dry-run
+python -m scholarsearch.bench.availability run --scenario A1 --down 120     # ~5 min
+python -m scholarsearch.bench.availability plot a1-20261201-101500          # timeline PNG
+```
+
+| Scenario | Failure | What it shows |
+|---|---|---|
+| A1 | `docker kill` one non-master node | yellow → replicas promoted → green on 2 nodes after the 1 m delayed allocation → node back → green on 3 |
+| A2 | kill the elected master | adds a master election gap: polls with no master, and the master changes |
+| A3 | A1 with `index.unassigned.node_left.delayed_timeout: 0s` | replicas rebuilt at once, so green comes earlier but with more data copied |
+| A4 | kill two nodes | quorum lost: no master, requests fail until the nodes return |
+
+- **Each run:**
+  1. starts from a green 3-node cluster
+  2. runs the search load plus an indexing trickle the whole time
+  3. kills the target(s) after `--baseline`, keeps them down for `--down`, then restarts them with `docker start`
+  4. waits for green on 3 nodes, then keeps measuring for a short tail
+- **Metrics** (`results/availability/<run>.json`):
+  - time to detect, time to yellow, green while down, green after restart
+  - polls with no master, and master changes
+  - failed search and index requests, the error window
+  - latency per phase (before / node down / recovering / after)
+- **Restore:** A3 restores `delayed_timeout` to `1m` afterwards.

@@ -24,12 +24,14 @@ def compose_cmd(*args: str) -> list[str]:
 
 
 def _run(cmd: list[str], dry_run: bool = False) -> str:
+    """Run (or with dry_run just describe) a command; returns the command line for the run log."""
+    line = " ".join(cmd)
     if dry_run:
-        return " ".join(cmd)
+        return line
     out = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     if out.returncode != 0:
-        raise RuntimeError(f"{' '.join(cmd)} failed: {out.stderr.strip()[:500]}")
-    return out.stdout
+        raise RuntimeError(f"{line} failed: {out.stderr.strip()[:500]}")
+    return line
 
 
 def kill(node: str, dry_run: bool = False) -> str:
@@ -52,7 +54,8 @@ def start(nodes: list[str], dry_run: bool = False) -> str:
 
 
 def running_nodes() -> list[str]:
-    out = _run(["docker", "ps", "--format", "{{.Names}}"])
+    out = subprocess.run(["docker", "ps", "--format", "{{.Names}}"], capture_output=True, text=True,
+                         timeout=60).stdout
     return [n for n in ES_NODES if n in out.split()]
 
 
