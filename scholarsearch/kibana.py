@@ -4,6 +4,7 @@
     python -m scholarsearch.kibana data-view     # create/overwrite the `papers` data view + runtime fields
     python -m scholarsearch.kibana export        # dashboards titled "ScholarSearch*" -> kibana/dashboards.ndjson
     python -m scholarsearch.kibana import        # kibana/dashboards.ndjson -> Kibana (overwrite)
+    python -m scholarsearch.kibana dashboard     # data view + generated Lens panels/dashboard -> Kibana, then export
 
 The dashboards themselves are built once in the Kibana UI from the panel spec
 in kibana/README.md, exported with ``export`` and committed; a teammate (or a
@@ -144,6 +145,20 @@ class Kibana:
             raise RuntimeError(f"export -> {status}: {raw[:300]!r}")
         return filter_ndjson(raw.decode("utf-8"))
 
+    def bulk_create(self, objects: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Create/overwrite saved objects as *current-version* objects.
+
+        Unlike ``_import``, objects without version stamps are not run through
+        Kibana's legacy migrations (which break on hand-built Lens state).
+        """
+        body = [{"type": o["type"], "id": o["id"], "attributes": o["attributes"],
+                 "references": o.get("references", [])} for o in objects]
+        res = self.json("POST", "/api/saved_objects/_bulk_create?overwrite=true", body)
+        errors = [o for o in res["saved_objects"] if "error" in o]
+        if errors:
+            raise RuntimeError(f"bulk create failed: {json.dumps(errors)[:500]}")
+        return res["saved_objects"]
+
     def import_ndjson(self, content: bytes) -> dict[str, Any]:
         body, ctype = multipart("dashboards.ndjson", content)
         status, raw = self.request("POST", "/api/saved_objects/_import?overwrite=true", body, ctype)
@@ -155,7 +170,7 @@ class Kibana:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["status", "data-view", "export", "import"])
+    ap.add_argument("cmd", choices=["status", "data-view", "export", "import", "dashboard"])
     ap.add_argument("--file", type=Path, default=NDJSON)
     ap.add_argument("--alias", default=os.environ.get("ES_INDEX_ALIAS", "papers"))
     args = ap.parse_args(argv)
@@ -173,6 +188,16 @@ def main(argv: list[str] | None = None) -> int:
         args.file.parent.mkdir(parents=True, exist_ok=True)
         args.file.write_text(text, encoding="utf-8")
         print(f"{len(text.splitlines())} objects -> {args.file}")
+    elif args.cmd == "dashboard":
+        from scholarsearch import kibana_dashboard as kd
+
+        kb.create_data_view(args.alias)
+        created = kb.bulk_create(kd.build_objects())
+        text = kb.export()  # what Kibana stored (version-stamped), incl. the data view and runtime fields
+        args.file.parent.mkdir(parents=True, exist_ok=True)
+        args.file.write_text(text, encoding="utf-8")
+        print(f"created {len(created)} objects; {len(text.splitlines())} exported -> {args.file}")
+        print(f"open {kb.url}/app/dashboards#/view/{kd.DASHBOARD_ID}")
     else:
         res = kb.import_ndjson(args.file.read_bytes())
         print(f"imported {res.get('successCount')} objects from {args.file}")
