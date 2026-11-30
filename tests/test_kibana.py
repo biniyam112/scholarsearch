@@ -8,7 +8,10 @@ import urllib.error
 
 import pytest
 
+import re
+
 from scholarsearch import kibana as kb
+from scholarsearch.ingest import index_admin as ia
 from scholarsearch.taxonomy import GROUP_NAMES
 
 
@@ -105,3 +108,11 @@ def test_http_error_surfaces_status():
     k = kb.Kibana(url="http://localhost:5601", password="bad", opener=opener)
     with pytest.raises(RuntimeError, match="401"):
         k.create_data_view()
+
+
+def test_runtime_scripts_only_read_doc_values_of_non_text_fields():
+    """Regression from the live run: doc['journal_ref'] failed because text fields have no doc values."""
+    props = ia.load_json("scholar-schema.json")["template"]["mappings"]["properties"]
+    for name, field in kb.data_view_body()["data_view"]["runtimeFieldMap"].items():
+        for ref in re.findall(r"doc\['([^']+)'\]", field["script"]["source"]):
+            assert props[ref]["type"] != "text", f"{name} reads doc['{ref}'] but {ref} is a text field"

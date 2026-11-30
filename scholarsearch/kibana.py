@@ -55,8 +55,9 @@ def data_view_body(alias: str = "papers") -> dict[str, Any]:
                 "group_name": {"type": "keyword", "script": {"source": group_name_script()}},
                 "has_doi": {"type": "keyword", "script": {
                     "source": "emit(doc['doi'].size() > 0 ? 'with DOI' : 'no DOI');"}},
+                # journal_ref is a `text` field (no doc values), so read it from _source
                 "has_journal_ref": {"type": "keyword", "script": {
-                    "source": "emit(doc['journal_ref'].size() > 0 ? 'journal ref' : 'preprint only');"}},
+                    "source": "emit(params['_source'].containsKey('journal_ref') ? 'journal ref' : 'preprint only');"}},
             },
         },
     }
