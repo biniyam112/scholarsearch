@@ -1,0 +1,38 @@
+operation,query,runs,p50_ms,p95_ms,hits
+keyword_search:ALL,35 queries,700,15.124,64.104,1000000
+facet_group_by,unnest(categories) top20,20,232.675,374.606,20
+keyword_search,large language models,20,118.662,150.816,10
+keyword_search,llm hallucination,20,2.447,2.903,10
+keyword_search,retrieval augmented generation,20,12.034,18.044,10
+keyword_search,transformer attention,20,19.567,26.845,10
+keyword_search,graph neural network,20,25.244,28.893,10
+keyword_search,convolutional neural network,20,39.456,41.214,10
+keyword_search,reinforcement learning,20,48.467,62.626,10
+keyword_search,diffusion models,20,64.588,97.283,10
+keyword_search,generative adversarial network,20,15.222,18.6,10
+keyword_search,self supervised learning,20,22.531,25.578,10
+keyword_search,contrastive learning,20,28.855,33.542,10
+keyword_search,knowledge distillation,20,8.977,12.327,10
+keyword_search,federated learning,20,13.216,19.244,10
+keyword_search,differential privacy,20,5.225,6.173,10
+keyword_search,neural machine translation,20,4.482,7.087,10
+keyword_search,question answering,20,42.647,47.372,10
+keyword_search,image segmentation,20,29.702,32.531,10
+keyword_search,object detection,20,46.65,51.184,10
+keyword_search,speech recognition,20,9.177,12.869,10
+keyword_search,recommender systems,20,16.647,33.944,10
+keyword_search,bayesian optimization,20,11.261,13.106,10
+keyword_search,variational autoencoder,20,4.694,8.301,10
+keyword_search,transfer learning,20,35.59,41.901,10
+keyword_search,few shot learning,20,20.318,21.418,10
+keyword_search,zero shot,20,22.011,26.824,10
+keyword_search,prompt engineering,20,4.942,6.453,10
+keyword_search,vision transformer,20,16.285,30.91,10
+keyword_search,named entity recognition,20,2.74,3.238,10
+keyword_search,anomaly detection,20,13.337,14.289,10
+keyword_search,time series forecasting,20,8.33,13.026,10
+keyword_search,causal inference,20,7.02,11.223,10
+keyword_search,optimal transport,20,14.795,16.924,10
+keyword_search,spiking neural networks,20,4.571,4.951,10
+keyword_search,quantum machine learning,20,9.676,13.233,10
+keyword_search,explainable ai,20,6.275,9.509,10

@@ -1,0 +1,39 @@
+# Keyword query mix for the benchmarks (T19 Postgres baseline; shared with the
+# T16 load generator so ES and Postgres run the *same* queries, DESIGN §8.4).
+# One query per line; blank lines and lines starting with '#' are ignored.
+# A spread of head terms, multi-word intents, and author-ish names.
+large language models
+llm hallucination
+retrieval augmented generation
+transformer attention
+graph neural network
+convolutional neural network
+reinforcement learning
+diffusion models
+generative adversarial network
+self supervised learning
+contrastive learning
+knowledge distillation
+federated learning
+differential privacy
+neural machine translation
+question answering
+image segmentation
+object detection
+speech recognition
+recommender systems
+bayesian optimization
+variational autoencoder
+transfer learning
+few shot learning
+zero shot
+prompt engineering
+vision transformer
+named entity recognition
+anomaly detection
+time series forecasting
+causal inference
+optimal transport
+spiking neural networks
+quantum machine learning
+explainable ai
