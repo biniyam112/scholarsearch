@@ -32,6 +32,22 @@ If none is up the app says so and stops instead of erroring.
 Filters (group, category, year range, authors, only-embedded) apply to every
 mode. Facet options in the sidebar grow as you search.
 
+## Look and feel
+
+A light, classic-academic theme: serif headings and result titles, warm paper background, and a restrained palette.
+
+| Role | Colour | Used for |
+|---|---|---|
+| Primary | `#1B365D` deep navy | titles, links, buttons, selected controls, chart series 1 |
+| Secondary | `#8C2D3A` burgundy | result numbers, category chips, the rule under the masthead, chart series 2 |
+| Background | `#FBFAF7` warm paper | page; panels and the sidebar use `#F1EEE6` |
+| Ink / muted | `#1F2933` / `#5F6B7A` | body text / metadata |
+| Highlight | `#FCEFC7` | the words that matched the query |
+
+The widget colours come from `.streamlit/config.toml`, which Streamlit reads only when started **from the repo root**. The layout CSS and the chart colours live in `streamlit_app.py` and use the same palette. The CSS targets Streamlit's own element names, checked on Streamlit 1.68, so a much newer release may need small adjustments.
+
+Titles, authors and highlighted snippets come from the index and are rendered as HTML, so they are escaped. Only the `<em>` marks the search adds are kept. The hit count shows `10,000+` when Elasticsearch has stopped counting, and an empty "Related papers" result says so.
+
 ## Smoke test (no cluster)
 
 `tests/test_app_smoke.py` runs the app headless with
