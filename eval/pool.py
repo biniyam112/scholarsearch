@@ -1,6 +1,7 @@
 """Pooling, blind judging sheets and qrels for the search-quality evaluation (T20, DESIGN.md §8.1).
 
     python eval/pool.py pool    # top-10 per mode -> union -> shuffled sheets, mode hidden
+    python eval/pool.py pool --reuse-pool   # same pool, rebuild the sheets (no searching)
     python eval/pool.py qrels   # filled sheets -> eval/qrels.txt (TREC), checks every pooled paper is graded
 
 Pool: for each query in eval/queries.yaml, the top 10 from keyword, vector and
@@ -43,7 +44,7 @@ MODES = ("keyword", "vector", "hybrid")
 DEPTH = 10
 TYPES = {"exact": 10, "paraphrase": 10, "mixed": 10}
 JUDGES = ("biniyam", "bereket")
-SHEET_FIELDS = ["qid", "query", "need", "n", "arxiv_id", "title", "abstract", "grade"]
+SHEET_FIELDS = ["qid", "query", "need", "n", "arxiv_id", "title", "authors", "abstract", "grade"]
 ABSTRACT_CHARS = 700
 
 
@@ -93,6 +94,13 @@ def shuffled(qid: str, docs: list[str], seed: int = 2026) -> list[str]:
     return out
 
 
+def _authors(value) -> str:
+    """Author names as one cell (a judge needs them for author queries such as q25)."""
+    if isinstance(value, (list, tuple)):
+        return "; ".join(str(a) for a in value)
+    return str(value or "")
+
+
 def sheet_rows(queries: list[dict], pool: dict[str, dict[str, list[str]]],
                docs: dict[str, dict]) -> dict[str, list[dict]]:
     rows: dict[str, list[dict]] = {j: [] for j in JUDGES}
@@ -101,8 +109,8 @@ def sheet_rows(queries: list[dict], pool: dict[str, dict[str, list[str]]],
         for n, doc in enumerate(order, start=1):
             d = docs.get(doc, {})
             row = {"qid": q["id"], "query": q["query"], "need": q["need"], "n": n, "arxiv_id": doc,
-                   "title": d.get("title", ""), "abstract": (d.get("abstract", "") or "")[:ABSTRACT_CHARS],
-                   "grade": ""}
+                   "title": d.get("title", ""), "authors": _authors(d.get("authors")),
+                   "abstract": (d.get("abstract", "") or "")[:ABSTRACT_CHARS], "grade": ""}
             for judge in judges_for(q["id"]):
                 rows[judge].append(row)
     return rows
@@ -127,7 +135,7 @@ def fetch_docs(es, ids: list[str]) -> dict[str, dict]:
 
     out: dict[str, dict] = {}
     for i in range(0, len(ids), 500):
-        resp = es.mget(index=get_settings().index_alias, ids=ids[i:i + 500], source=["title", "abstract"])
+        resp = es.mget(index=get_settings().index_alias, ids=ids[i:i + 500], source=["title", "authors", "abstract"])
         for d in resp["docs"]:
             if d.get("found"):
                 out[d["_id"]] = d["_source"]
@@ -182,6 +190,8 @@ def build_qrels(pool: dict[str, dict[str, list[str]]],
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["pool", "qrels"])
+    ap.add_argument("--reuse-pool", action="store_true",
+                    help="pool: rebuild the sheets from the existing eval/pool.json instead of searching again")
     args = ap.parse_args(argv)
     queries = load_queries()
 
@@ -194,8 +204,11 @@ def main(argv: list[str] | None = None) -> int:
             print("no paper has an embedding yet: pooling needs papers-v2 (T13) so all three modes run",
                   file=sys.stderr)
             return 1
-        pool = run_pool(es, queries)
-        POOL.write_text(json.dumps(pool, indent=1), encoding="utf-8")
+        if args.reuse_pool:
+            pool = json.loads(POOL.read_text(encoding="utf-8"))
+        else:
+            pool = run_pool(es, queries)
+            POOL.write_text(json.dumps(pool, indent=1), encoding="utf-8")
         docs = fetch_docs(es, sorted({d for per in pool.values() for d in union_in_order(per)}))
         for p in write_sheets(sheet_rows(queries, pool, docs)):
             print("wrote", p)

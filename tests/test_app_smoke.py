@@ -10,6 +10,8 @@ Elasticsearch.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 pytest.importorskip("streamlit")
@@ -19,7 +21,8 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 
 from scholarsearch.models import Filters, Hit, SearchResponse  # noqa: E402
 
-APP = "app/streamlit_app.py"
+# absolute: newer Streamlit resolves a relative path against this file, older ones against the cwd
+APP = str(Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py")
 
 QUERIES = ["llm hallucination", "graph neural network", "diffusion models",
            "reinforcement learning", "transformer attention"]
@@ -85,3 +88,46 @@ def test_five_query_demo_runs_end_to_end(patched):
         assert f"{q} paper 0" in rendered, f"missing results for {q!r}"
         # facets and the hit count both made it onto the page
         assert any("42 hits" in c.value for c in at.caption)
+
+
+def _use_response(monkeypatch, resp):
+    monkeypatch.setattr("scholarsearch.search.search", lambda es, q, mode, filters, size=10: resp)
+
+
+def test_untrusted_text_is_escaped_but_highlights_survive(patched, monkeypatch):
+    """Titles, authors and snippets come from the index and are rendered as HTML, so they must be escaped."""
+    evil = Hit(arxiv_id="2401.00009", score=1.0, title="<img src=x onerror=alert(1)> Attention $x^2$",
+               authors=["<b>Eve</b>"], year=2024, primary_category="cs.LG",
+               snippet="match <em>word</em> <script>alert(1)</script> $y$")
+    _use_response(monkeypatch, SearchResponse(hits=[evil], total=1, took_ms=1.0, facets={}))
+    at = AppTest.from_file(APP).run(timeout=30)
+    at.text_input(key="query").set_value("attention").run(timeout=30)
+    assert not at.exception
+    rendered = " ".join(m.value for m in at.markdown)
+    assert "<img" not in rendered and "<script" not in rendered and "<b>" not in rendered
+    assert "&lt;img" in rendered and "<em>word</em>" in rendered      # the search highlight is kept
+    assert "$" not in rendered.replace("&#36;", "")                    # no stray LaTeX delimiters
+
+
+def test_hit_count_is_a_lower_bound_at_the_cap(patched, monkeypatch):
+    base = _fake_response("q")
+    _use_response(monkeypatch, SearchResponse(hits=base.hits, total=10_000, took_ms=5.0, facets=base.facets))
+    at = AppTest.from_file(APP).run(timeout=30)
+    at.text_input(key="query").set_value("bert").run(timeout=30)
+    assert any("10,000+ hits" in c.value for c in at.caption)
+
+
+def test_related_with_no_results_says_so(patched, monkeypatch):
+    monkeypatch.setattr("scholarsearch.search.related.related",
+                        lambda es, arxiv_id, size=10, **k: SearchResponse(hits=[], total=0, took_ms=1.0, facets={}))
+    at = AppTest.from_file(APP).run(timeout=30)
+    at.text_input(key="query").set_value("bert").run(timeout=30)
+    at.button(key="rel_2401.00000_1").click().run(timeout=30)
+    assert not at.exception
+    assert any("No related papers" in c.value for c in at.sidebar.caption)
+
+
+def test_empty_page_offers_examples(patched):
+    at = AppTest.from_file(APP).run(timeout=30)
+    labels = [b.label for b in at.button]
+    assert "BERT" in labels and "LLM hallucination detection" in labels

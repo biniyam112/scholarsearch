@@ -1,0 +1,40 @@
+{
+  "run_name": "scalability-bench-1m-3p0r-n2",
+  "timestamp": "2026-12-02T19:40:47+00:00",
+  "git_commit": "832ce89",
+  "index": "bench-1m-3p0r-n2",
+  "alias_swapped_from": null,
+  "subset": "1m",
+  "limit": null,
+  "docs_ok": 1000000,
+  "docs_failed": 0,
+  "load_seconds": 151.6,
+  "docs_per_sec": 6596.5,
+  "replica_build_seconds": 0.01,
+  "workers": 4,
+  "chunk_size": 500,
+  "bulk_mode": false,
+  "stats": {
+    "read": 3269967,
+    "skipped_subset": 2269967,
+    "invalid": 0,
+    "with_embedding": 0,
+    "unknown_archives": {}
+  },
+  "cluster": {
+    "es_version": "9.5.7",
+    "nodes": 2,
+    "heap_max_bytes": [
+      1073741824
+    ]
+  },
+  "index_stats": {
+    "docs": 1000000,
+    "store_bytes": 4029932286,
+    "pri_store_bytes": 4029932286,
+    "bytes_per_doc": 4029.9,
+    "shards": 3,
+    "replicas": 0
+  },
+  "first_errors": []
+}

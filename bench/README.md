@@ -90,3 +90,51 @@ python -m scholarsearch.bench.availability plot a1-20261201-101500          # ti
   - failed search and index requests, the error window
   - latency per phase (before / node down / recovering / after)
 - **Restore:** A3 restores `delayed_timeout` to `1m` afterwards.
+
+## Full real-data run (one command)
+
+```powershell
+python -m scholarsearch.bench.full_run preflight --serving full   # checks only, changes nothing
+python -m scholarsearch.bench.full_run run --dry-run              # every command, in order
+python -m scholarsearch.bench.full_run run                        # resumable: --resume after a failure
+```
+
+- **Steps, in order:**
+  1. `bench`: T22 sets S1/S2/S3. The S1 full-size run, a full load with 0 failures, is the T07 evidence.
+  2. `serving`: reset, then `papers-v1` behind the alias.
+  3. `papers_v2`: T13 with the T12 embeddings.
+  4. `t23`: scenarios A1–A4.
+  5. `perf`: the T10 latency target.
+  6. `plots`.
+- **Bench indices** are deleted after each run, so they never sit next to the serving index.
+- **Preflight** blocks on:
+  - too little disk for the peak phase
+  - a missing snapshot or subset lists
+  - a cluster that isn't green with 3 nodes
+
+  It only warns on low RAM, on `ES_HEAP` below 1g, and on a missing embeddings file (the T13 step is then skipped).
+- **Disk estimate:** uses 2,705 bytes per paper, measured on the real 250k load before a force merge, plus 25% headroom:
+
+  | Phase | Peak |
+  |---|---|
+  | S1 full-size run (3.27M papers + replica) | ~20.6 GiB |
+  | Serving index, full corpus | ~20.6 GiB |
+  | T13 with full v1 + v2 side by side | ~42.6 GiB |
+  | T13 with `--serving 1m` | ~14 GiB |
+
+  A 16 GB laptop with about 8 GB free can't do the full run. It needs a machine with about 45 GB free, or the 1M serving variant plus about 21 GB free for S1.
+
+
+## Autocomplete latency (T10)
+
+```powershell
+python -m scholarsearch.bench.autocomplete_latency --name full-run
+```
+
+Measures the T10 target, a p50 under 100 ms, against the live alias and writes `results/autocomplete/<name>.json`:
+- six prefixes each of 1, 2 and 3 characters, sent 10 times after a warm-up pass, with the request cache off;
+- client-side latency and the server's own `took`, split by prefix length (p50, p95, max);
+- the done-when example `suggest(es, 'atten')`: how many titles it returns and how long one call takes;
+- the environment (Elasticsearch version, heap per node, index size and shards), so the figure is quoted with its hardware.
+
+The exit code is 0 even if the target is missed, so the rest of the full run is not blocked. Add `--fail-if-missed` to make a miss fail. The `perf` step of `full_run` runs this command.

@@ -1,0 +1,183 @@
+{
+  "name": "full-a4",
+  "timestamp": "2026-12-02T20:51:54+00:00",
+  "events": {
+    "scenario": "A4",
+    "targets": [
+      "es01",
+      "es03"
+    ],
+    "master_before": "es02",
+    "t_start": 1796244508.134803,
+    "t_kill": 1796244538.1403189,
+    "t_restart": 1796244659.221995,
+    "t_end": 1796244714.833807,
+    "notes": []
+  },
+  "metrics": {
+    "scenario": "A4",
+    "killed": [
+      "es01",
+      "es03"
+    ],
+    "master_before": "es02",
+    "down_s": 121.1,
+    "detect_s": 1.0,
+    "time_to_yellow_s": 142.0,
+    "green_while_down_s": null,
+    "green_after_restart_s": 146.0,
+    "recovery_after_restart_s": 24.91,
+    "red_or_unreachable_polls": 141,
+    "no_master_polls": 0,
+    "master_changes": [],
+    "masters_seen": [
+      "es02"
+    ],
+    "failed_requests_after_kill": 93,
+    "failed_search": 78,
+    "failed_index": 15,
+    "error_window_s": 126.18,
+    "errors": {
+      "index:ConnectionError": 6,
+      "aggregation:ConnectionError": 8,
+      "keyword:ConnectionError": 23,
+      "aggregation:ConnectionTimeout": 11,
+      "filtered:ConnectionTimeout": 9,
+      "filtered:ConnectionError": 12,
+      "index:ConnectionTimeout": 7,
+      "keyword:ConnectionTimeout": 13,
+      "filtered:TlsError": 2,
+      "index:TlsError": 2
+    },
+    "phases": {
+      "before.search": {
+        "requests": 622,
+        "failed": 0,
+        "latency": {
+          "n": 622,
+          "mean_ms": 194.38,
+          "p50_ms": 105.03,
+          "p95_ms": 698.67,
+          "p99_ms": 1192.74,
+          "max_ms": 1567.46
+        }
+      },
+      "before.index": {
+        "requests": 300,
+        "failed": 0,
+        "latency": {
+          "n": 300,
+          "mean_ms": 53.92,
+          "p50_ms": 35.87,
+          "p95_ms": 137.9,
+          "p99_ms": 288.76,
+          "max_ms": 1242.19
+        }
+      },
+      "node_down.search": {
+        "requests": 88,
+        "failed": 77,
+        "latency": {
+          "n": 11,
+          "mean_ms": 179.09,
+          "p50_ms": 170.75,
+          "p95_ms": 529.32,
+          "p99_ms": 529.32,
+          "max_ms": 529.32
+        }
+      },
+      "node_down.index": {
+        "requests": 14,
+        "failed": 13,
+        "latency": {
+          "n": 1,
+          "mean_ms": 40.77,
+          "p50_ms": 40.77,
+          "p95_ms": 40.77,
+          "p99_ms": 40.77,
+          "max_ms": 40.77
+        }
+      },
+      "recovering.search": {
+        "requests": 150,
+        "failed": 1,
+        "latency": {
+          "n": 149,
+          "mean_ms": 366.67,
+          "p50_ms": 104.09,
+          "p95_ms": 1554.7,
+          "p99_ms": 6746.1,
+          "max_ms": 12185.49
+        }
+      },
+      "recovering.index": {
+        "requests": 340,
+        "failed": 2,
+        "latency": {
+          "n": 338,
+          "mean_ms": 28.65,
+          "p50_ms": 10.23,
+          "p95_ms": 50.67,
+          "p99_ms": 106.52,
+          "max_ms": 4091.55
+        }
+      },
+      "after.search": {
+        "requests": 630,
+        "failed": 0,
+        "latency": {
+          "n": 630,
+          "mean_ms": 193.4,
+          "p50_ms": 107.79,
+          "p95_ms": 682.35,
+          "p99_ms": 1451.57,
+          "max_ms": 2586.22
+        }
+      },
+      "after.index": {
+        "requests": 742,
+        "failed": 0,
+        "latency": {
+          "n": 742,
+          "mean_ms": 41.02,
+          "p50_ms": 28.82,
+          "p95_ms": 83.64,
+          "p99_ms": 222.71,
+          "max_ms": 1512.01
+        }
+      }
+    }
+  },
+  "config": {
+    "index": "papers",
+    "clients": 4,
+    "trickle_rate": 10.0,
+    "baseline_s": 30,
+    "down_s": 120,
+    "max_recovery_s": 600,
+    "tail_s": 30
+  },
+  "environment": {
+    "host_os": "macOS-27.0-arm64-arm-64bit-Mach-O",
+    "python": "3.13.5",
+    "es_heap_env": "1g",
+    "git_commit": "832ce89",
+    "es_version": "9.5.7",
+    "nodes": [
+      "es01",
+      "es02",
+      "es03"
+    ],
+    "heap_max_bytes": [
+      1073741824
+    ]
+  },
+  "index": {
+    "index": "papers",
+    "docs": 3269967,
+    "pri_store_bytes": 9044139673,
+    "store_bytes": 17551073273,
+    "shards": 3,
+    "replicas": 1
+  }
+}
