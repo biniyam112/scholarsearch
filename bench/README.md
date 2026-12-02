@@ -123,3 +123,24 @@ python -m scholarsearch.bench.full_run run                        # resumable: -
   | T13 with `--serving 1m` | ~14 GiB |
 
   A 16 GB laptop with about 8 GB free can't do the full run. It needs a machine with about 45 GB free, or the 1M serving variant plus about 21 GB free for S1.
+
+### Scaled preset (default): for a machine that cannot hold the whole corpus
+
+```powershell
+python -m scholarsearch.bench.full_run preflight          # --scale scaled is the default
+python -m scholarsearch.bench.full_run run --dry-run
+python -m scholarsearch.bench.full_run run                # add --skip t23 if A1-A4 were run separately
+```
+
+| | `--scale full` | `--scale scaled` |
+|---|---|---|
+| S1 data growth | 250k, 1M, 3.27M | 250k, 500k, 1M |
+| S2 shards (1, 3, 6) | at 1M | at 500k |
+| S3 replicas and nodes | at 1M | at 500k |
+| Serving index | whole corpus | the 300k CS papers (the ones with vectors) |
+| Peak disk | about 42.6 GiB | about 6.3 GiB (1M with a replica) |
+
+- **The `bench` step starts with `es/setup.py --reset`**, which drops the local `papers-*` and `bench-*` indices, so the old serving index never sits next to the biggest bench index. The `serving` and `papers_v2` steps rebuild it afterwards.
+- **One scalability call runs all three sets.** Runs shared between sets, such as 500k with 3 shards and 1 replica, are loaded once.
+- **Nothing is measured above 1M**, so the report must not make claims about the full 3.27M corpus for Elasticsearch.
+- **The 500k list** (`ids-500k.txt`) nests between the 250k and 1M lists and leaves their contents and checksums unchanged. Rebuild the lists with `python -m scholarsearch.subsets` to get it.

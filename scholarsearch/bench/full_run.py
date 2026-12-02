@@ -5,6 +5,11 @@
     python -m scholarsearch.bench.full_run run                    # do it; state in results/full-run/state.json
     python -m scholarsearch.bench.full_run run --resume           # continue after a failure or a break
     python -m scholarsearch.bench.full_run run --only t23         # just one step
+    python -m scholarsearch.bench.full_run run --skip t23         # everything except one step
+
+``--scale scaled`` (the default) is for a machine that cannot hold the whole corpus: S1 at
+250k / 500k / 1M, S2 and S3 at 500k, and a 300k CS serving index. ``--scale full`` is the
+original plan up to all 3.27M papers.
 
 Steps, in order (each is a plain module command you could also run by hand):
 
@@ -39,7 +44,7 @@ from pathlib import Path
 from typing import Any
 
 from scholarsearch.bench import envinfo
-from scholarsearch.bench.scalability import DOCS, EST_BYTES_PER_DOC, SETS
+from scholarsearch.bench.scalability import DOCS, EST_BYTES_PER_DOC, SETS_BY_SCALE
 
 REPO_ROOT = envinfo.REPO_ROOT
 OUT = REPO_ROOT / "results" / "full-run"
@@ -57,9 +62,10 @@ def index_bytes(docs: int, replicas: int, bytes_per_doc: int = EST_BYTES_PER_DOC
 
 
 def disk_plan(serving: str = "full", embedded: int = 300_000, bytes_per_doc: int = EST_BYTES_PER_DOC,
-              sets: list[str] | None = None) -> dict[str, int]:
+              sets: list[str] | None = None, scale: str = "full") -> dict[str, int]:
     """Peak extra disk per phase (bytes). Phases never overlap, so the run needs the max."""
-    specs = [s for name in (sets or list(SETS)) for s in SETS[name]]
+    ladder = SETS_BY_SCALE[scale]
+    specs = [s for name in (sets or list(ladder)) for s in ladder[name]]
     bench = max((index_bytes(DOCS[s.subset], s.replicas, bytes_per_doc) for s in specs), default=0)
     serving_b = index_bytes(DOCS[serving], 1, bytes_per_doc)
     v2 = serving_b + int(embedded * VECTOR_BYTES * 2 * HEADROOM)
@@ -117,10 +123,14 @@ def py(*args: str) -> list[str]:
     return [sys.executable, "-m", *args]
 
 
-def step_commands(step: str, serving: str, embeddings: Path, repeats: int, clients: int) -> list[list[str]]:
+def step_commands(step: str, serving: str, embeddings: Path, repeats: int, clients: int,
+                  scale: str = "full") -> list[list[str]]:
     if step == "bench":
-        return [py("scholarsearch.bench.scalability", "run", "--set", s, "--repeats", str(repeats),
-                   "--clients", str(clients)) for s in ("S1", "S2", "S3")]
+        # start from a known disk state: the old serving index would otherwise sit next to the biggest bench index
+        # one call for all three sets: runs shared between sets (e.g. 500k with 3 shards and 1 replica) load once
+        return [[sys.executable, "es/setup.py", "--reset"],
+                py("scholarsearch.bench.scalability", "run", "--set", "all", "--scale", scale,
+                   "--repeats", str(repeats), "--clients", str(clients))]
     if step == "serving":
         # start from a known disk state: drop old papers-*/bench-* (local data), then build papers-v1
         return [[sys.executable, "es/setup.py", "--reset"],
@@ -149,10 +159,10 @@ def save_state(state: dict[str, Any]) -> None:
     STATE.write_text(json.dumps(state, indent=2), encoding="utf-8")
 
 
-def pending_steps(state: dict[str, Any], resume: bool, only: str | None) -> list[str]:
+def pending_steps(state: dict[str, Any], resume: bool, only: str | None, skip: tuple[str, ...] = ()) -> list[str]:
     if only:
         return [only]
-    return [s for s in STEPS if not (resume and s in state.get("done", {}))]
+    return [s for s in STEPS if s not in skip and not (resume and s in state.get("done", {}))]
 
 
 # ---------------------------------------------------------------- facts from the machine
@@ -199,8 +209,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("preflight", "run"):
         p = sub.add_parser(name)
-        p.add_argument("--serving", default="full", choices=["250k", "1m", "full"],
-                       help="subset for the serving index (full on a big machine; 1m fits a laptop)")
+        p.add_argument("--scale", default="scaled", choices=list(SETS_BY_SCALE),
+                       help="scaled: sizes 250k/500k/1M and a 300k CS serving index (fits a laptop with about "
+                            "7 GiB free); full: up to the whole corpus (needs about 45 GiB)")
+        p.add_argument("--serving", default=None, choices=["250k", "500k", "1m", "cs300k", "full"],
+                       help="subset for the serving index (default: cs300k when scaled, full otherwise)")
         p.add_argument("--embeddings", type=Path, default=Path(os.environ.get(
             "EMBEDDINGS_PATH", "data/embeddings/cs300k-minilm.parquet")))
     r = sub.choices["run"]
@@ -210,16 +223,19 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--clients", type=int, default=8)
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--force", action="store_true", help="run despite preflight blockers")
+    r.add_argument("--skip", action="append", default=[], choices=STEPS,
+                   help="leave a step out (repeatable), e.g. --skip t23 when it was run separately")
     args = ap.parse_args(argv)
 
     import scholarsearch.config  # noqa: F401  (loads .env)
 
-    plan = disk_plan(serving=args.serving)
+    args.serving = args.serving or ("cs300k" if args.scale == "scaled" else "full")
+    plan = disk_plan(serving=args.serving, scale=args.scale)
     if args.cmd == "run" and args.dry_run:
         state = load_state()
-        for step in pending_steps(state, args.resume, args.only):
+        for step in pending_steps(state, args.resume, args.only, tuple(args.skip)):
             print(f"## {step}")
-            for cmd in step_commands(step, args.serving, args.embeddings, args.repeats, args.clients):
+            for cmd in step_commands(step, args.serving, args.embeddings, args.repeats, args.clients, args.scale):
                 print("   ", " ".join(c if " " not in c else f'"{c}"' for c in cmd[1:]))
         print("estimated peak disk: " + ", ".join(f"{k} {v / GiB:.1f} GiB" for k, v in plan.items()))
         return 0
@@ -240,14 +256,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     state = load_state()
-    for step in pending_steps(state, args.resume, args.only):
+    for step in pending_steps(state, args.resume, args.only, tuple(args.skip)):
         if step == "papers_v2" and not facts.embeddings_ok:
             print("## papers_v2 skipped: no embeddings file")
             continue
         env = {**os.environ, **({"SCHOLARSEARCH_PERF_TESTS": "1"} if step == "perf" else {})}
         print(f"## {step}", flush=True)
         t0 = time.time()
-        for cmd in step_commands(step, args.serving, args.embeddings, args.repeats, args.clients):
+        for cmd in step_commands(step, args.serving, args.embeddings, args.repeats, args.clients, args.scale):
             rc = subprocess.run(cmd, cwd=REPO_ROOT, env=env).returncode
             if rc != 0:
                 print(f"step {step} failed (exit {rc}) on: {' '.join(cmd[1:])}\n"

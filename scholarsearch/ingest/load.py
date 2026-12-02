@@ -222,7 +222,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--snapshot", type=Path,
                     default=Path(os.environ.get("ARXIV_SNAPSHOT", "data/raw/arxiv-metadata-oai-snapshot.json")))
     sel = ap.add_mutually_exclusive_group()
-    sel.add_argument("--subset", choices=["250k", "1m", "cs300k", "full"], default="full",
+    sel.add_argument("--subset", choices=["250k", "500k", "1m", "cs300k", "full"], default="full",
                      help="ID list from data/subsets/ (T03); 'full' loads everything")
     sel.add_argument("--ids-file", type=Path, help="custom ID list, one arXiv id per line")
     ap.add_argument("--limit", type=int, help="stop after N documents (e.g. 10000 for a dev sample)")

@@ -44,7 +44,8 @@ def test_heap_bytes():
 def test_step_order_and_commands():
     assert fr.STEPS == ["bench", "serving", "papers_v2", "t23", "perf", "plots"]
     bench = fr.step_commands("bench", "full", fr.Path("e.parquet"), 2, 8)
-    assert [c[c.index("--set") + 1] for c in bench] == ["S1", "S2", "S3"]
+    assert bench[0][1:] == ["es/setup.py", "--reset"]             # old serving index must not sit next to the biggest bench
+    assert len(bench) == 2 and bench[1][bench[1].index("--set") + 1] == "all"   # shared runs load once
     serving = fr.step_commands("serving", "1m", fr.Path("e.parquet"), 2, 8)
     assert serving[0][1:] == ["es/setup.py", "--reset"]            # known disk state before the big load
     assert serving[1][serving[1].index("--subset") + 1] == "1m"
@@ -66,3 +67,29 @@ def test_dry_run_prints_plan(capsys):
     out = capsys.readouterr().out
     assert "## bench" in out and "## plots" in out and "es/setup.py --reset" in out
     assert "estimated peak disk" in out
+
+
+def test_scaled_plan_fits_a_laptop():
+    full, scaled = fr.disk_plan("full"), fr.disk_plan("cs300k", scale="scaled")
+    assert scaled["bench_peak"] == fr.index_bytes(fr.DOCS["1m"], 1)        # biggest scaled run: 1M with a replica
+    assert max(scaled.values()) < 8 * GiB < max(full.values())            # about 6.3 GiB against about 42.6 GiB
+    from scholarsearch.bench import scalability as sc
+    sizes = {s.subset for specs in sc.SCALED_SETS.values() for s in specs}
+    assert sizes == {"250k", "500k", "1m"}                                 # nothing above 1M
+    assert {s.subset for s in sc.SCALED_SETS["S2"] + sc.SCALED_SETS["S3"]} == {"500k"}
+
+
+def test_scaled_runs_are_deduplicated_and_cs300k_serves():
+    from scholarsearch.bench import scalability as sc
+    runs = sc.plan(["S1", "S2", "S3"], "scaled")
+    names = [spec.index for spec, _ in runs]
+    assert len(names) == len(set(names)) == 8 and "bench-500k-3p1r-n3" in names
+    shared = dict((spec.index, g) for spec, g in runs)["bench-500k-3p1r-n3"]
+    assert shared == ["S1", "S2"]
+    serving = fr.step_commands("serving", "cs300k", fr.Path("e.parquet"), 2, 8, "scaled")
+    assert serving[1][serving[1].index("--subset") + 1] == "cs300k"
+
+
+def test_skip_leaves_a_step_out():
+    assert fr.pending_steps({"done": {}}, False, None, ("t23",)) == ["bench", "serving", "papers_v2", "perf", "plots"]
+    assert fr.pending_steps({"done": {"bench": {}}}, True, None, ("t23", "plots")) == ["serving", "papers_v2", "perf"]

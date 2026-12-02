@@ -35,7 +35,7 @@ from scholarsearch.bench import docker_ctl, envinfo, loadgen
 RESULTS = envinfo.REPO_ROOT / "results" / "scalability"
 INGEST_RESULTS = envinfo.REPO_ROOT / "results" / "ingest"
 
-DOCS = {"250k": 250_000, "1m": 1_000_000, "full": 3_269_967}  # full = snapshot record count (docs/data-profile.md)
+DOCS = {"250k": 250_000, "500k": 500_000, "1m": 1_000_000, "full": 3_269_967, "cs300k": 300_000}  # full = snapshot record count (docs/data-profile.md)
 # primary bytes per paper measured on the real 250k load (2,705 B, before force merge); disk estimates only
 EST_BYTES_PER_DOC = 2_705
 
@@ -65,7 +65,17 @@ SETS: dict[str, list[RunSpec]] = {
 }
 
 
-def plan(selected: list[str]) -> list[tuple[RunSpec, list[str]]]:
+# Scaled ladder for a machine that cannot hold the full corpus (about 6 GiB free for the biggest run):
+# data growth 250k / 500k / 1M, and the shard and node experiments at 500k instead of 1M.
+SCALED_SETS: dict[str, list[RunSpec]] = {
+    "S1": [RunSpec("250k", 3, 1, 3), RunSpec("500k", 3, 1, 3), RunSpec("1m", 3, 1, 3)],
+    "S2": [RunSpec("500k", 1, 1, 3), RunSpec("500k", 3, 1, 3), RunSpec("500k", 6, 1, 3)],
+    "S3": [RunSpec("500k", 3, 0, 3), RunSpec("500k", 3, 0, 2), RunSpec("500k", 3, 0, 1)],
+}
+SETS_BY_SCALE = {"full": SETS, "scaled": SCALED_SETS}
+
+
+def plan(selected: list[str], scale: str = "full") -> list[tuple[RunSpec, list[str]]]:
     """Unique runs in execution order, each with the sets it belongs to.
 
     Runs are grouped by node count (3 first, shrinking last) so the cluster is
@@ -73,7 +83,7 @@ def plan(selected: list[str]) -> list[tuple[RunSpec, list[str]]]:
     """
     seen: dict[RunSpec, list[str]] = {}
     for s in selected:
-        for spec in SETS[s]:
+        for spec in SETS_BY_SCALE[scale][s]:
             seen.setdefault(spec, []).append(s)
     return sorted(seen.items(), key=lambda kv: (-kv[0].nodes, list(DOCS).index(kv[0].subset), kv[0].shards))
 
@@ -128,8 +138,8 @@ def append_row(row: dict[str, Any], path: Path = RESULTS / "runs.csv") -> None:
 
 
 def run(sets: list[str], repeats: int, clients: int, duration: float, warmup: float, keep: bool,
-        workers: int, chunk: int, only: str | None = None, dry_run: bool = False) -> int:
-    runs = [(s, g) for s, g in plan(sets) if only is None or s.index == only]
+        workers: int, chunk: int, only: str | None = None, dry_run: bool = False, scale: str = "full") -> int:
+    runs = [(s, g) for s, g in plan(sets, scale) if only is None or s.index == only]
     if dry_run:
         for spec, g in runs:
             print(f"[{'+'.join(g)}] {spec.index}  (~{est_disk_gb(spec)} GB)")
@@ -174,7 +184,10 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plan", help="print the run matrix and disk estimate")
     p.add_argument("--set", default="all", choices=["S1", "S2", "S3", "all"])
+    p.add_argument("--scale", default="full", choices=list(SETS_BY_SCALE),
+                   help="scaled = 250k/500k/1M for machines that cannot hold the full corpus")
     r = sub.add_parser("run")
+    r.add_argument("--scale", default="full", choices=list(SETS_BY_SCALE))
     r.add_argument("--set", default="all", choices=["S1", "S2", "S3", "all"])
     r.add_argument("--only", help="run a single bench index name from the plan")
     r.add_argument("--repeats", type=int, default=2)
@@ -189,12 +202,12 @@ def main(argv: list[str] | None = None) -> int:
     sets = list(SETS) if args.set == "all" else [args.set]
 
     if args.cmd == "plan":
-        for spec, g in plan(sets):
+        for spec, g in plan(sets, args.scale):
             print(f"{'+'.join(g):6} {spec.index:26} docs={spec.subset:5} nodes={spec.nodes} "
                   f"~{est_disk_gb(spec)} GB")
         return 0
     return run(sets, args.repeats, args.clients, args.duration, args.warmup, args.keep,
-               args.workers, args.chunk_size, args.only, args.dry_run)
+               args.workers, args.chunk_size, args.only, args.dry_run, args.scale)
 
 
 if __name__ == "__main__":

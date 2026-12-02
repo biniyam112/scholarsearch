@@ -28,7 +28,7 @@ from pathlib import Path
 
 from scholarsearch.taxonomy import primary_archive
 
-DEFAULT_SIZES = {"250k": 250_000, "1m": 1_000_000}
+DEFAULT_SIZES = {"250k": 250_000, "500k": 500_000, "1m": 1_000_000}
 DEFAULT_CS_TARGET = 300_000
 
 
