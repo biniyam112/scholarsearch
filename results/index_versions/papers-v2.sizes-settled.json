@@ -1,0 +1,26 @@
+{
+  "timestamp": "2026-12-02T17:00:21+00:00",
+  "note": "Measured after background merges settled (merges.current = 0). papers-v2.json measured v2 right after the bulk load, before merges finished, so its store-based vector cost (854 MB) is too high.",
+  "old": {
+    "index": "papers-v1",
+    "docs": 300000,
+    "embedded": 0,
+    "has_vector_field": true,
+    "pri_store_bytes": 828139125,
+    "store_bytes": 1669726497,
+    "bytes_per_doc": 2760.5
+  },
+  "new": {
+    "index": "papers-v2",
+    "docs": 300000,
+    "embedded": 300000,
+    "has_vector_field": true,
+    "pri_store_bytes": 1429588145,
+    "store_bytes": 2872433256,
+    "bytes_per_doc": 4765.3
+  },
+  "vector_cost_pri_bytes": 601449020,
+  "vector_cost_bytes_per_doc": 2004.8,
+  "design_estimate_bytes": 575000000,
+  "vs_design_estimate_pct": 4.6
+}

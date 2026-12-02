@@ -25,9 +25,13 @@ TITLE_PHRASE_BOOST = 2
 TITLE_EXACT_BOOST = 1
 
 
-def build_keyword_query(q: str, filters: Filters, size: int = 10) -> dict:
-    """Return the Elasticsearch request body for keyword search."""
-    return {
+def build_keyword_query(q: str, filters: Filters, size: int = 10, with_facets: bool = False) -> dict:
+    """Return the Elasticsearch request body for keyword search.
+
+    ``with_facets`` attaches the T09 facet aggregations (DESIGN §7.4): counts
+    over every matching paper under the same filters, not just the top ``size``.
+    """
+    body = {
         "size": size,
         "query": {
             "bool": {
@@ -61,10 +65,15 @@ def build_keyword_query(q: str, filters: Filters, size: int = 10) -> dict:
             "fields": {"abstract": {"number_of_fragments": 2}, "title": {}}
         },
     }
+    if with_facets:
+        from scholarsearch.search.facets import facet_aggs
+
+        body["aggs"] = facet_aggs()
+    return body
 
 
 def keyword_search(es, q: str, filters: Filters, size: int = 10) -> SearchResponse:
-    """Run keyword search and return the parsed :class:`SearchResponse`."""
-    body = build_keyword_query(q, filters, size)
+    """Run keyword search; the response carries facet counts (``SearchResponse.facets``)."""
+    body = build_keyword_query(q, filters, size, with_facets=True)
     resp = es.search(index=get_settings().index_alias, **body)
     return parse_response(resp)

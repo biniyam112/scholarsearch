@@ -1,0 +1,90 @@
+{
+  "timestamp": "2026-12-02T16:24:56Z",
+  "old": {
+    "index": "papers-v1",
+    "docs": 300000,
+    "embedded": 0,
+    "has_vector_field": true,
+    "pri_store_bytes": 828139125,
+    "store_bytes": 1669726497,
+    "bytes_per_doc": 2760.5
+  },
+  "new": {
+    "index": "papers-v2",
+    "docs": 300000,
+    "embedded": 300000,
+    "has_vector_field": true,
+    "pri_store_bytes": 1681813406,
+    "store_bytes": 3294078350,
+    "bytes_per_doc": 5606.0
+  },
+  "problems": [],
+  "swap": {
+    "previous": [
+      "papers-v1"
+    ],
+    "swap_call_ms": 7096.8,
+    "served_by_after": [
+      "papers-v2"
+    ],
+    "requests_before": 2,
+    "requests_after": 0,
+    "failed_before": 0,
+    "failed_after": 0,
+    "errors": []
+  },
+  "vector_cost_pri_bytes": 853674281,
+  "disk_usage": {
+    "papers-v1": {
+      "total_bytes": 839916730,
+      "title": {
+        "title": {
+          "total_bytes": 8368565,
+          "knn_vectors_bytes": 0,
+          "inverted_index_bytes": 8067719
+        },
+        "title.exact": {
+          "total_bytes": 10348899,
+          "knn_vectors_bytes": 0,
+          "inverted_index_bytes": 10048053
+        }
+      },
+      "abstract": {
+        "abstract": {
+          "total_bytes": 84987606,
+          "knn_vectors_bytes": 0,
+          "inverted_index_bytes": 84686760
+        }
+      }
+    },
+    "papers-v2": {
+      "total_bytes": 1432350096,
+      "embedding": {
+        "embedding": {
+          "total_bytes": 593616876,
+          "knn_vectors_bytes": 593616876,
+          "inverted_index_bytes": 0
+        }
+      },
+      "title": {
+        "title": {
+          "total_bytes": 8273807,
+          "knn_vectors_bytes": 0,
+          "inverted_index_bytes": 7973325
+        },
+        "title.exact": {
+          "total_bytes": 10214414,
+          "knn_vectors_bytes": 0,
+          "inverted_index_bytes": 9913932
+        }
+      },
+      "abstract": {
+        "abstract": {
+          "total_bytes": 84904562,
+          "knn_vectors_bytes": 0,
+          "inverted_index_bytes": 84604080
+        }
+      }
+    }
+  }
+}

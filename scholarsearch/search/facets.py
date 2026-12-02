@@ -82,9 +82,21 @@ def facet_counts(es, filters: Filters, query: dict | None = None, index: str | N
     return parse_facets(resp.get("aggregations"))
 
 
-def trends_body(filters: Filters, by: str = "groups", top: int = 8) -> dict[str, Any]:
+def trends_body(filters: Filters, by: str = "groups", top: int = 8,
+                keys: list[str] | None = None) -> dict[str, Any]:
+    """Request body for the trend chart.
+
+    ``keys`` are the overall top values (from a first request). Each year then
+    counts exactly those keys (``include``). Without it, a year's own top-N can
+    leave out an overall top key, which would then wrongly read as 0 for that
+    year (seen on real data: `stat` showing 0 in 2023-2026).
+    """
     if by not in TREND_FIELDS:
         raise ValueError(f"by must be one of {sorted(TREND_FIELDS)}")
+    field = TREND_FIELDS[by]
+    per_year_terms: dict[str, Any] = {"field": field, "size": top}
+    if keys is not None:
+        per_year_terms = {"field": field, "size": max(len(keys), 1), "include": keys}
     return {
         "size": 0,
         "query": _bool(filters, None),
@@ -92,10 +104,10 @@ def trends_body(filters: Filters, by: str = "groups", top: int = 8) -> dict[str,
             "per_year": {
                 "date_histogram": {"field": "published", "calendar_interval": "year",
                                    "format": "yyyy", "min_doc_count": 0},
-                "aggs": {"by": {"terms": {"field": TREND_FIELDS[by], "size": top}}},
+                "aggs": {"by": {"terms": per_year_terms}},
             },
             # the overall top buckets, so every year reports the same series
-            "top": {"terms": {"field": TREND_FIELDS[by], "size": top}},
+            "top": {"terms": {"field": field, "size": top}},
         },
     }
 
@@ -124,8 +136,15 @@ def trends(es, filters: Filters | None = None, by: str = "groups", top: int = 8,
     counts once in each of its groups, so the series can sum to more than
     ``total``.
     """
-    body = trends_body(filters or Filters(), by=by, top=top)
-    resp = es.search(index=index or _alias(), **body)
+    filters = filters or Filters()
+    index = index or _alias()
+    if by not in TREND_FIELDS:
+        raise ValueError(f"by must be one of {sorted(TREND_FIELDS)}")
+    # 1) overall top keys  2) every year counts exactly those keys
+    first = es.search(index=index, size=0, query=_bool(filters, None),
+                      aggs={"top": {"terms": {"field": TREND_FIELDS[by], "size": top}}})
+    keys = [b["key"] for b in first["aggregations"]["top"]["buckets"]]
+    resp = es.search(index=index, **trends_body(filters, by=by, top=top, keys=keys))
     return parse_trends(resp)
 
 

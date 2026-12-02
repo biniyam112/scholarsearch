@@ -20,6 +20,7 @@ from __future__ import annotations
 from scholarsearch.config import get_settings
 from scholarsearch.models import Filters, SearchResponse
 from scholarsearch.search._common import hit_from_es
+from scholarsearch.search.facets import parse_facets
 from scholarsearch.search.keyword import build_keyword_query
 
 try:  # T14 (vector) provides these; T12 provides the embedder underneath
@@ -59,7 +60,8 @@ def _id_of(es_hit: dict) -> str:
 def hybrid_search(es, q: str, filters: Filters, size: int = 10) -> SearchResponse:
     """Run keyword + kNN in one _msearch and fuse with RRF (DESIGN §7.3)."""
     query_vector = embed_query(q)
-    kw_body = build_keyword_query(q, filters, size=RANK_WINDOW)
+    # facets come from the keyword half: counts over every keyword match under the filters
+    kw_body = build_keyword_query(q, filters, size=RANK_WINDOW, with_facets=True)
     knn_body = build_knn_query(query_vector, filters, k=RANK_WINDOW)
 
     index = get_settings().index_alias
@@ -81,4 +83,6 @@ def hybrid_search(es, q: str, filters: Filters, size: int = 10) -> SearchRespons
     top = fused[:size]
     hits = [hit_from_es(by_id[doc_id], score=score) for doc_id, score in top]
     took = float(responses[0].get("took", 0)) + float(responses[1].get("took", 0))
-    return SearchResponse(hits=hits, total=len(fused), took_ms=took)
+    aggs = responses[0].get("aggregations")
+    return SearchResponse(hits=hits, total=len(fused), took_ms=took,
+                          facets=parse_facets(aggs) if aggs else None)
