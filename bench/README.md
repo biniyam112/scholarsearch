@@ -123,3 +123,18 @@ python -m scholarsearch.bench.full_run run                        # resumable: -
   | T13 with `--serving 1m` | ~14 GiB |
 
   A 16 GB laptop with about 8 GB free can't do the full run. It needs a machine with about 45 GB free, or the 1M serving variant plus about 21 GB free for S1.
+
+
+## Autocomplete latency (T10)
+
+```powershell
+python -m scholarsearch.bench.autocomplete_latency --name full-run
+```
+
+Measures the T10 target, a p50 under 100 ms, against the live alias and writes `results/autocomplete/<name>.json`:
+- six prefixes each of 1, 2 and 3 characters, sent 10 times after a warm-up pass, with the request cache off;
+- client-side latency and the server's own `took`, split by prefix length (p50, p95, max);
+- the done-when example `suggest(es, 'atten')`: how many titles it returns and how long one call takes;
+- the environment (Elasticsearch version, heap per node, index size and shards), so the figure is quoted with its hardware.
+
+The exit code is 0 even if the target is missed, so the rest of the full run is not blocked. Add `--fail-if-missed` to make a miss fail. The `perf` step of `full_run` runs this command.

@@ -51,7 +51,7 @@ def test_step_order_and_commands():
     t23 = fr.step_commands("t23", "full", fr.Path("e.parquet"), 2, 8)
     assert [c[c.index("--scenario") + 1] for c in t23] == ["A1", "A2", "A3", "A4"]
     perf = fr.step_commands("perf", "full", fr.Path("e.parquet"), 2, 8)
-    assert "latency_target" in perf[0]
+    assert perf[0][1:] == ["-m", "scholarsearch.bench.autocomplete_latency", "--name", "full-run"]   # records a file
 
 
 def test_pending_steps_resume_and_only():

@@ -17,7 +17,7 @@ Steps, in order (each is a plain module command you could also run by hand):
     papers_v2  next version with the T12 embeddings joined, swapped under load (T13);
                skipped when the embeddings file is missing
     t23        availability scenarios A1-A4 against the serving alias
-    perf       autocomplete latency target (T10) with SCHOLARSEARCH_PERF_TESTS=1
+    perf       autocomplete latency (T10): p50 by prefix length -> results/autocomplete/full-run.json
     plots      scalability + availability figures
 
 Order matters for disk: the bench indices are gone before the serving index is built.
@@ -132,8 +132,8 @@ def step_commands(step: str, serving: str, embeddings: Path, repeats: int, clien
         return [py("scholarsearch.bench.availability", "run", "--scenario", s, "--name", f"full-{s.lower()}")
                 for s in ("A1", "A2", "A3", "A4")]
     if step == "perf":
-        return [py("pytest", "-q", "-p", "no:cacheprovider", "tests/test_autocomplete.py",
-                   "-k", "latency_target")]
+        # writes results/autocomplete/full-run.json (the old pytest selector only asserted, so nothing was recorded)
+        return [py("scholarsearch.bench.autocomplete_latency", "--name", "full-run")]
     if step == "plots":
         return [py("scholarsearch.bench.plots", "scalability")] + [
             py("scholarsearch.bench.plots", "availability", f"full-{s.lower()}") for s in ("a1", "a2", "a3", "a4")]
