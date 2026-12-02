@@ -41,7 +41,8 @@ def test_union_and_shuffle_hide_the_mode():
 def _setup(tmp_path):
     qs = pool.load_queries()
     p = {q["id"]: {"keyword": [f"{q['id']}-k"], "vector": [f"{q['id']}-v"], "hybrid": [f"{q['id']}-k"]} for q in qs}
-    docs = {d: {"title": f"T {d}", "abstract": "x" * 2000} for per in p.values() for d in pool.union_in_order(per)}
+    docs = {d: {"title": f"T {d}", "authors": ["Yoshua Bengio", "A. Author"], "abstract": "x" * 2000}
+            for per in p.values() for d in pool.union_in_order(per)}
     rows = pool.sheet_rows(qs, p, docs)
     paths = pool.write_sheets(rows, tmp_path)
     return qs, p, rows, paths
@@ -55,6 +56,8 @@ def test_sheets_follow_the_split_and_hide_modes(tmp_path):
     assert bin_q == {f"q{i:02d}" for i in range(1, 16)} and ber_q == {f"q{i:02d}" for i in list(range(1, 6)) + list(range(16, 31))}
     assert set(rows["biniyam"][0]) == set(pool.SHEET_FIELDS) and "mode" not in rows["biniyam"][0]
     assert len(rows["biniyam"][0]["abstract"]) == pool.ABSTRACT_CHARS
+    assert rows["biniyam"][0]["authors"] == "Yoshua Bengio; A. Author"   # judges need authors (q25)
+    assert pool._authors("Single Name") == "Single Name" and pool._authors(None) == ""
     with pytest.raises(FileExistsError):          # never overwrite sheets that may hold grades
         pool.write_sheets(rows, tmp_path)
 
