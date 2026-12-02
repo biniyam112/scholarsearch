@@ -23,21 +23,23 @@ The same cleaning function feeds the PostgreSQL baseline (Section 10), so both s
 On a 250,000-paper real subset:
 - **Invalid records:** none (no record lacked an ID, a title or a category).
 - **Unknown archives:** none, so the taxonomy table covers every archive in the corpus, including the retired ones.
-- **Rejected documents:** none. The strict mapping rejected nothing, which confirms that every field the cleaning function produces is in the schema.
+- **Rejected documents:** none. The strict mapping rejected nothing, which confirms that every field the cleaning function produces is in the schema. The full 3,269,967-paper load gave the same result: 0 invalid records, 0 unknown archives, 0 failed documents.
 
 ## 4.2 Bulk loading
 
 - **Request size and parallelism:** we followed Elastic's indexing-speed guidance.
-  - Requests carry `[TBD: 500]` documents each. We picked that size by doubling from 100 until throughput stopped improving.
-  - `[TBD: 4]` worker threads send requests in parallel.
+  - Requests carry 500 documents each (the loader's default, used for every run in this report).
+  - 4 worker threads send requests in parallel (also the default).
 - **Retries on 429:** each worker runs the client's `streaming_bulk` helper over one shared, thread-safe document stream. Unlike `parallel_bulk`, it retries `429 Too Many Requests` rejections with exponential backoff, so a busy cluster slows the load down instead of losing documents.
 - **Initial-load settings:** for the initial load, refresh is disabled (`refresh_interval: -1`) and replicas are set to 0. Both are restored afterwards, and we then measure how long the replicas take to build.
 - **Benchmark loads:** these keep production settings (refresh every 1 s, 1 replica), so the throughput in Section 8 reflects a live cluster.
 
 | Load | Documents | Time | Throughput | Failed | Replica build |
 |---|---|---|---|---|---|
-| Initial (bulk settings) | `[TBD]` | `[TBD]` | `[TBD] docs/s` | `[TBD: 0]` | `[TBD] s` |
-| papers-v2 with vectors | `[TBD]` | `[TBD]` | `[TBD] docs/s` | `[TBD]` | `[TBD] s` |
+| Initial load (`papers-v1`, bulk settings) | 3,269,967 | 8.0 min (481 s) | 6,802 docs/s | 0 | 165 s |
+| `papers-v2` with 300,000 vectors | 3,269,967 | 13.1 min (783 s) | 4,175 docs/s | 0 | 201 s |
+
+Full corpus on the three-node cluster with 1 GB heaps (`results/ingest/`, run names `serving-full` and `build-papers-v2`). Adding the vectors made the load 63% longer. Both loads read all 3,269,967 records with 0 invalid records and 0 unknown archives, and failed none.
 
 ## 4.3 Adding embeddings: a new index version
 

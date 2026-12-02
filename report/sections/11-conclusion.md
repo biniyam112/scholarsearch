@@ -5,8 +5,8 @@
 ## 11.1 Findings
 
 - **Search quality (Section 7):** `[TBD: hybrid vs keyword vs vector, P@10 / nDCG@10, and where each mode wins — exact-term vs paraphrase queries.]`
-- **Scalability (Section 8):** `[TBD: latency and throughput from 250k to 3.2M documents; cost of 1 vs 3 vs 6 primaries; what adding nodes on one host did.]`
-- **Availability (Section 9):** `[TBD: failed requests and time to recover for a node failure, a master failure, and quorum loss.]`
+- **Scalability (Section 8):** Median query latency grew 3× (30 to 89 ms) while the data grew 13× (250k to 3.27M documents). The p95 grew 11× (60 to 665 ms), mostly through the facet queries (44 to 440 ms). At 1M documents, 3 shards instead of 1 cost about 1.9× the median latency, and 6 shards cost 2.9×. Going from one node to three on one host did not change query latency and raised indexing speed by 23%.
+- **Availability (Section 9):** Losing one node, including the master, failed none of the 11,173 requests sent while it was down, and the cluster was green 48 to 89 s after the node returned. Losing two of three nodes failed 93 requests, and the cluster answered again 21 s after the nodes were restarted.
 - **Against PostgreSQL (Section 10):** `[TBD: keyword and facet latency vs PostgreSQL full-text search at the same sizes.]`
 
 ## 11.2 Lessons about the database

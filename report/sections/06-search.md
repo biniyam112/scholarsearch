@@ -35,7 +35,7 @@ Author facets show a benefit of cleaning author names at ingestion (Section 4.1)
 
 `title_suggest` is a `search_as_you_type` field. At index time, Elasticsearch adds 2- and 3-word shingles and an edge-prefix sub-field, so a `bool_prefix` query matches the word still being typed as a prefix. Titles whose words appear in the typed order rank higher. No separate suggester index is needed, and the field costs one extra copy of the title per document.
 
-The median suggestion latency was `[TBD: p50/p95 ms on the full index, from the T22 environment]`, against a target of under 100 ms. The sample run was 23 ms (p50).
+The median suggestion latency on the full 3,269,967-paper index was 4.2 ms (p95 15.6 ms) over 1 to 3 character prefixes, against a target of under 100 ms. <!-- Source: the T10 comment on issue #10; replace with results/autocomplete/full-run.json once that file is committed. --> The sample run was 23 ms (p50).
 
 ## 6.7 Related papers
 `[Bereket: more_like_this on title + abstract by _id; optional vector-based related papers for the CS subset.]`
