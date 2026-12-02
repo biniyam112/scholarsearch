@@ -1,0 +1,108 @@
+{
+  "name": "bench-1m-1p1r-n3-r1",
+  "timestamp": "2026-12-02T19:10:49+00:00",
+  "config": {
+    "index": "bench-1m-1p1r-n3",
+    "clients": 8,
+    "duration": 120,
+    "warmup": 15,
+    "seed": 42,
+    "weights": null,
+    "request_timeout": 10.0,
+    "trickle_rate": 0.0,
+    "trickle_index": "bench-trickle",
+    "name": "bench-1m-1p1r-n3-r1",
+    "extra": {}
+  },
+  "marks": {
+    "t_start": 1796238514.204276,
+    "t_measure": 1796238529.204276,
+    "t_end": 1796238649.204276
+  },
+  "summary": {
+    "window_s": 120.0,
+    "aggregation": {
+      "requests": 3164,
+      "ok": 3164,
+      "failed": 0,
+      "throughput_per_s": 26.37,
+      "latency": {
+        "n": 3164,
+        "mean_ms": 178.82,
+        "p50_ms": 157.27,
+        "p95_ms": 362.66,
+        "p99_ms": 544.78,
+        "max_ms": 1532.74
+      },
+      "errors": {}
+    },
+    "filtered": {
+      "requests": 4735,
+      "ok": 4735,
+      "failed": 0,
+      "throughput_per_s": 39.46,
+      "latency": {
+        "n": 4735,
+        "mean_ms": 32.72,
+        "p50_ms": 30.19,
+        "p95_ms": 56.09,
+        "p99_ms": 79.66,
+        "max_ms": 665.36
+      },
+      "errors": {}
+    },
+    "keyword": {
+      "requests": 7813,
+      "ok": 7813,
+      "failed": 0,
+      "throughput_per_s": 65.11,
+      "latency": {
+        "n": 7813,
+        "mean_ms": 30.54,
+        "p50_ms": 27.84,
+        "p95_ms": 52.51,
+        "p99_ms": 76.23,
+        "max_ms": 859.21
+      },
+      "errors": {}
+    },
+    "search_all": {
+      "requests": 15712,
+      "ok": 15712,
+      "failed": 0,
+      "throughput_per_s": 130.93,
+      "latency": {
+        "n": 15712,
+        "mean_ms": 61.06,
+        "p50_ms": 32.37,
+        "p95_ms": 239.19,
+        "p99_ms": 366.57,
+        "max_ms": 1532.74
+      },
+      "errors": {}
+    }
+  },
+  "environment": {
+    "host_os": "macOS-27.0-arm64-arm-64bit-Mach-O",
+    "python": "3.13.5",
+    "es_heap_env": "1g",
+    "git_commit": "832ce89",
+    "es_version": "9.5.7",
+    "nodes": [
+      "es01",
+      "es02",
+      "es03"
+    ],
+    "heap_max_bytes": [
+      1073741824
+    ]
+  },
+  "index": {
+    "index": "bench-1m-1p1r-n3",
+    "docs": 1000000,
+    "pri_store_bytes": 4481459700,
+    "store_bytes": 8825341318,
+    "shards": 1,
+    "replicas": 1
+  }
+}

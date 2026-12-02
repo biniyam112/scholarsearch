@@ -1,0 +1,170 @@
+{
+  "name": "full-a3",
+  "timestamp": "2026-12-02T20:48:27+00:00",
+  "events": {
+    "scenario": "A3",
+    "targets": [
+      "es03"
+    ],
+    "master_before": "es02",
+    "t_start": 1796244276.392239,
+    "t_kill": 1796244306.399872,
+    "t_restart": 1796244427.123189,
+    "t_end": 1796244505.993912,
+    "notes": []
+  },
+  "metrics": {
+    "scenario": "A3",
+    "killed": [
+      "es03"
+    ],
+    "master_before": "es02",
+    "down_s": 120.7,
+    "detect_s": 2.99,
+    "time_to_yellow_s": 2.99,
+    "green_while_down_s": null,
+    "green_after_restart_s": 168.99,
+    "recovery_after_restart_s": 48.27,
+    "red_or_unreachable_polls": 0,
+    "no_master_polls": 0,
+    "master_changes": [],
+    "masters_seen": [
+      "es02"
+    ],
+    "failed_requests_after_kill": 0,
+    "failed_search": 0,
+    "failed_index": 0,
+    "error_window_s": 0.0,
+    "errors": {},
+    "phases": {
+      "before.search": {
+        "requests": 273,
+        "failed": 0,
+        "latency": {
+          "n": 273,
+          "mean_ms": 445.47,
+          "p50_ms": 266.41,
+          "p95_ms": 1456.25,
+          "p99_ms": 3075.33,
+          "max_ms": 3564.43
+        }
+      },
+      "before.index": {
+        "requests": 300,
+        "failed": 0,
+        "latency": {
+          "n": 300,
+          "mean_ms": 83.2,
+          "p50_ms": 60.07,
+          "p95_ms": 205.39,
+          "p99_ms": 388.02,
+          "max_ms": 851.53
+        }
+      },
+      "node_down.search": {
+        "requests": 1677,
+        "failed": 0,
+        "latency": {
+          "n": 1677,
+          "mean_ms": 294.22,
+          "p50_ms": 151.67,
+          "p95_ms": 992.84,
+          "p99_ms": 2002.78,
+          "max_ms": 4537.43
+        }
+      },
+      "node_down.index": {
+        "requests": 1162,
+        "failed": 0,
+        "latency": {
+          "n": 1162,
+          "mean_ms": 82.74,
+          "p50_ms": 42.68,
+          "p95_ms": 230.99,
+          "p99_ms": 799.51,
+          "max_ms": 3790.97
+        }
+      },
+      "recovering.search": {
+        "requests": 558,
+        "failed": 0,
+        "latency": {
+          "n": 558,
+          "mean_ms": 327.57,
+          "p50_ms": 139.3,
+          "p95_ms": 1094.99,
+          "p99_ms": 2791.87,
+          "max_ms": 8495.53
+        }
+      },
+      "recovering.index": {
+        "requests": 528,
+        "failed": 0,
+        "latency": {
+          "n": 528,
+          "mean_ms": 70.91,
+          "p50_ms": 31.94,
+          "p95_ms": 205.25,
+          "p99_ms": 621.25,
+          "max_ms": 3070.87
+        }
+      },
+      "after.search": {
+        "requests": 590,
+        "failed": 0,
+        "latency": {
+          "n": 590,
+          "mean_ms": 202.94,
+          "p50_ms": 108.18,
+          "p95_ms": 708.97,
+          "p99_ms": 1645.31,
+          "max_ms": 2635.29
+        }
+      },
+      "after.index": {
+        "requests": 303,
+        "failed": 0,
+        "latency": {
+          "n": 303,
+          "mean_ms": 50.46,
+          "p50_ms": 32.09,
+          "p95_ms": 103.44,
+          "p99_ms": 249.14,
+          "max_ms": 1520.15
+        }
+      }
+    }
+  },
+  "config": {
+    "index": "papers",
+    "clients": 4,
+    "trickle_rate": 10.0,
+    "baseline_s": 30,
+    "down_s": 120,
+    "max_recovery_s": 600,
+    "tail_s": 30
+  },
+  "environment": {
+    "host_os": "macOS-27.0-arm64-arm-64bit-Mach-O",
+    "python": "3.13.5",
+    "es_heap_env": "1g",
+    "git_commit": "832ce89",
+    "es_version": "9.5.7",
+    "nodes": [
+      "es01",
+      "es02",
+      "es03"
+    ],
+    "heap_max_bytes": [
+      1073741824
+    ]
+  },
+  "index": {
+    "index": "papers",
+    "docs": 3269967,
+    "pri_store_bytes": 9710324981,
+    "store_bytes": 18217258581,
+    "shards": 3,
+    "replicas": 1
+  }
+}
