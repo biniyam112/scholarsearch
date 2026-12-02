@@ -8,7 +8,7 @@ We varied one factor at a time and kept everything else fixed (Table 8.1).
 
 | Run set | Varied | Fixed |
 |---|---|---|
-| S1 data growth | 250k, 1M, full (`[TBD: 3.2M]`) documents | 3 nodes, 3 primaries, 1 replica |
+| S1 data growth | 250k, 1M, full (3,269,967) documents | 3 nodes, 3 primaries, 1 replica |
 | S2 shard count | 1, 3, 6 primary shards | 1M documents, 3 nodes, 1 replica |
 | S3 node count | 1, 2, 3 nodes | 1M documents, 3 primaries, 0 replicas |
 
@@ -16,15 +16,15 @@ We varied one factor at a time and kept everything else fixed (Table 8.1).
 
 **Each run:**
 1. loads a fresh index with production settings, recording indexing throughput
-2. replays a fixed query workload `[TBD: 2]` times
+2. replays a fixed query workload 2 times
 3. records storage size per document
 
-**Query workload.** `[TBD: 8]` concurrent clients replay a seeded mix of queries drawn from 125 query strings across all arXiv groups:
+**Query workload.** 8 concurrent clients replay a seeded mix of queries drawn from 125 query strings across all arXiv groups:
 - 50% keyword queries
 - 30% keyword queries with a field and year-range filter
 - 20% keyword queries with facet aggregations
 
-Each repetition has a `[TBD: 15]` s warm-up followed by `[TBD: 120]` s of measurement. Every search sets `request_cache=false`, so repeated queries don't measure the shard request cache. We report the median over repetitions of p50 latency, p95 latency and throughput.
+Each repetition has a 15 s warm-up followed by 120 s of measurement. Every search sets `request_cache=false`, so repeated queries don't measure the shard request cache. We report the median over repetitions of p50 latency, p95 latency and throughput.
 
 **Shrinking the cluster for S3** follows the documented decommission procedure:
 1. An allocation filter moves every shard, including system indices, off the leaving nodes.

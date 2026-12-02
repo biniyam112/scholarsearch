@@ -5,11 +5,11 @@
 ## 9.1 Method
 
 Each run starts from a green three-node cluster serving the full `papers` index (3 primaries, 1 replica). Throughout the run:
-- **Search load:** `[TBD: 4]` clients replay the query mix.
-- **Indexing load:** a writer indexes `[TBD: 10]` documents per second into a separate index.
+- **Search load:** 4 clients replay the query mix.
+- **Indexing load:** a writer indexes 10 documents per second into a separate index.
 - **Health polling:** a poller records cluster health and the elected master every second, with a 2-second timeout and no retries. A cluster that can't answer is logged as unreachable instead of stalling the timeline.
 
-Nodes are failed with `docker kill`, which simulates a crash, not a graceful shutdown. Each failed node stays down for `[TBD: 120]` s and is then restarted.
+Nodes are failed with `docker kill`, which simulates a crash, not a graceful shutdown. Each failed node stays down for 120 s and is then restarted.
 
 | Scenario | Failure | Expected behaviour |
 |---|---|---|

@@ -2,7 +2,7 @@
 
 <!-- Owner: both. Draft by Biniyam from the proposal; Bereket to revise. -->
 
-Researchers searching the literature run into two problems. The first is **volume**: arXiv alone holds `[TBD: 3,269,967]` papers (snapshot of 30 November 2026, Section 5), and thousands more arrive every week. The second is **vocabulary mismatch**.
+Researchers searching the literature run into two problems. The first is **volume**: arXiv alone holds 3,269,967 papers (snapshot of 30 November 2026, Section 5), and thousands more arrive every week. The second is **vocabulary mismatch**.
 - **Keyword search** misses papers that describe the same idea in other words. "LLM hallucination" and "factual errors in large language models" share no terms.
 - **Purely semantic search** has the opposite weakness: it can miss the exact model names, acronyms and author names that researchers type deliberately.
 

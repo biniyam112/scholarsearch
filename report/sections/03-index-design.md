@@ -39,7 +39,7 @@ The `embedding` field stores a 384-dimensional all-MiniLM-L6-v2 vector, for the 
 - 9.1 onwards: `bbq_hnsw` for vectors with 384 or more dimensions
 - 9.4 onwards: `bbq_disk`, when the license allows it
 
-At exactly 384 dimensions, a default 9.5 index on the Basic license would quietly use binary quantization, which compresses each dimension to one bit. Our vector set is small enough that memory is not the constraint. So we chose int8 quantization (4× smaller than float32, with near-float recall) and wrote it into the mapping, so our results don't depend on the patch version. The measured cost of the vectors is `[TBD: X MB primary store, from results/index_versions/papers-v2.json]`. Our estimate was 460 MB of raw float32 plus about 115 MB of int8 vectors and the graph.
+At exactly 384 dimensions, a default 9.5 index on the Basic license would quietly use binary quantization, which compresses each dimension to one bit. Our vector set is small enough that memory is not the constraint. So we chose int8 quantization (4× smaller than float32, with near-float recall) and wrote it into the mapping, so our results don't depend on the patch version. The measured cost of the vectors, for the 300,000 papers, is **601 MB** of primary storage (2,005 bytes per paper), taken after background merges had settled (`results/index_versions/papers-v2.sizes-settled.json`). Our estimate was 460 MB of raw float32 plus about 115 MB of int8 vectors and the graph, 575 MB in all, so the measurement is 4.6% above it.
 
 ## 3.4 Text analysis and synonyms
 
@@ -58,7 +58,7 @@ One component template, `scholar-schema`, holds both the analysis settings and t
 
 We first split analysis and mapping into two component templates, but the first run on a live cluster rejected that layout. Elasticsearch validates every component template on its own, so a mapping can't refer to an analyzer defined in a different component. The offline tests used a fake client and couldn't catch this, which is why we ran every piece against a real cluster before relying on it.
 
-**Schema changes.** A new schema version is built as a new index (`papers-v2`) next to the live one. The alias is then switched in a single atomic call, under live search load. We measured `[TBD: 0]` failed requests during the switch (`results/index_versions/papers-v2.json`), and rolling back means switching the alias back.
+**Schema changes.** A new schema version is built as a new index (`papers-v2`) next to the live one. The alias is then switched in a single atomic call, under live search load. We swapped the alias four times, back and forth between `papers-v1` and `papers-v2`, while four clients ran the query mix without pause: 252 requests, **none failed** after the client's own retries, with at least 28 requests in every window between swaps, and each swap confirmed to be serving the new index (`results/index_versions/papers-v2.swap-test.json`). Rolling back means switching the alias back.
 
 **Shard count.** Elastic recommends shards of 10–50 GB. On the real data, one paper takes about 2.7 KB of primary storage (2,705 bytes, measured on a 250k-paper load before a force merge). The full index is therefore about 8.8 GB of primary data `[TBD: measured value from the full load]`, so a single shard would fit within that guidance. We still use **3 primary shards with 1 replica each**:
 - Every node holds data and takes part in every search.
