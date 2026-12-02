@@ -50,6 +50,46 @@ the first N, so `250k ⊂ 1M ⊂ full` exactly and both laptops get identical li
 `manifest.json` records each list's count and a sha256, so a teammate can diff
 their run against this one.
 
+## Embeddings (T12)
+
+MiniLM vectors for the CS subset, built by
+[`scholarsearch/embed/embed.py`](../scholarsearch/embed/embed.py) from
+`title + ". " + abstract` (MiniLM truncates at 256 word-pieces, §6.3) and
+consumed by vector/hybrid search and the app via
+[`scholarsearch/embed/query.py`](../scholarsearch/embed/query.py).
+
+| Field | Value |
+|---|---|
+| Output | `data/embeddings/cs300k-minilm.parquet` (gitignored) |
+| Columns | `arxiv_id` (string), `embedding` (`float32[384]`) |
+| Model | `sentence-transformers/all-MiniLM-L6-v2` (384-dim, `normalize_embeddings=true`) |
+| Count | **300,000** vectors (100% of `ids-cs300k.txt`) |
+| File size | 442 MB (463,173,083 bytes) |
+| SHA-256 | `6973813588f5f916d688681aa9d6033fa95baef36851f9af876536c2541559f0` |
+
+**Verification** (`unit-length vectors`, the issue's "done when"): all 300,000
+vectors have L2 norm = 1.000000 (min/mean/max), 300,000 unique `arxiv_id`, 0
+null ids, 0 NaN/Inf. File metadata carries `model`, `dims=384`, `normalized=true`.
+
+**Throughput & hardware.** Apple Silicon Mac (macOS, Python 3.13, torch 2.12,
+sentence-transformers 5.2). Encoding is end-to-end ~**114–126 papers/s**
+(snapshot scan + encode), so the full subset is ~**45 min** — well under the
+~3 h threshold, so no Colab GPU fallback was needed. Note: the MPS (GPU) path
+reaches ~150 papers/s but was killed twice by unified-memory pressure partway
+through; the completed run uses the **CPU** device, which is only a touch slower
+and stable. The pipeline is chunked and resumable, so interruptions cost nothing
+but time.
+
+### Reproduce the embeddings
+
+```bash
+pip install -e .
+python -m scholarsearch.embed.embed \
+    --snapshot data/raw/arxiv-metadata-oai-snapshot.json \
+    --subset data/subsets/ids-cs300k.txt \
+    --out data/embeddings/cs300k-minilm.parquet
+```
+
 ## Reproduce
 
 ```bash

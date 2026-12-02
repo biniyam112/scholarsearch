@@ -88,3 +88,23 @@ def test_swap_under_load_with_fake_cluster():
     assert out["previous"] == ["papers-v1"] and out["served_by_after"] == ["papers-v2"]
     assert out["failed_before"] == out["failed_after"] == 0
     assert out["requests_before"] > 0 and out["requests_after"] > 0
+
+
+def test_summarize_windows_flags_thin_traffic():
+    from scholarsearch.bench.loadgen import Record
+
+    recs = [Record(t=float(i), kind="keyword", latency_ms=10.0, ok=True) for i in range(0, 90)]
+    recs.append(Record(t=45.0, kind="keyword", latency_ms=10.0, ok=False, error="ConnectionTimeout"))
+    s = bv.summarize_windows(recs, swap_times=[30.0, 60.0], min_requests=25)
+    assert [w["requests"] for w in s["windows"]] == [30, 31, 30] and s["total_failed"] == 1
+    assert s["windows"][1]["failed"] == 1 and s["errors"] == ["ConnectionTimeout"] and s["enough_traffic"]
+    assert s["windows"][0]["p50_ms"] == 10.0 and s["windows"][0]["max_ms"] == 10.0   # latency is carried per window
+    assert not bv.summarize_windows(recs, [30.0, 60.0], min_requests=40)["enough_traffic"]   # too few per window
+
+
+def test_swap_cycles_with_fake_cluster():
+    es = _AliasES()
+    out = bv.swap_cycles(es, ["papers-v1", "papers-v2"], "papers", clients=2, window_s=0.3, min_requests=1)
+    assert [sw["to"] for sw in out["swaps"]] == ["papers-v1", "papers-v2"]
+    assert all(sw["swapped_ok"] for sw in out["swaps"]) and out["total_failed"] == 0
+    assert len(out["windows"]) == 3 and out["enough_traffic"]

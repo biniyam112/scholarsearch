@@ -1,0 +1,40 @@
+# PostgreSQL full-text baseline (T19, DESIGN.md §8.4).
+#
+#   docker compose -f baseline_pg/docker-compose.yml up -d
+#
+# Port 5433 on the host (so it won't clash with a local 5432). schema.sql is run
+# once at first init to create the `papers` table; the loader manages indexes.
+services:
+  postgres:
+    image: postgres:16
+    container_name: scholar-pg
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: scholar
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/00-schema.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    # Bulk load tuning (non-durable: it's a throwaway benchmark DB, not prod).
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=1GB"
+      - "-c"
+      - "work_mem=64MB"
+      - "-c"
+      - "maintenance_work_mem=512MB"
+      - "-c"
+      - "fsync=off"
+      - "-c"
+      - "synchronous_commit=off"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d scholar"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
