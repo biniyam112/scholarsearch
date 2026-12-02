@@ -1,0 +1,29 @@
+{
+  "done": {
+    "bench": {
+      "finished": "2026-12-02T19:53:10+00:00",
+      "minutes": 80.2,
+      "git_commit": "832ce89"
+    },
+    "serving": {
+      "finished": "2026-12-02T20:18:54+00:00",
+      "minutes": 10.9,
+      "git_commit": "832ce89"
+    },
+    "papers_v2": {
+      "finished": "2026-12-02T20:35:43+00:00",
+      "minutes": 16.8,
+      "git_commit": "832ce89"
+    },
+    "t23": {
+      "finished": "2026-12-02T20:51:55+00:00",
+      "minutes": 16.2,
+      "git_commit": "832ce89"
+    },
+    "plots": {
+      "finished": "2026-12-02T20:53:48+00:00",
+      "minutes": 0.0,
+      "git_commit": "832ce89"
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "run_name": "serving-full",
+  "timestamp": "2026-12-02T20:18:54+00:00",
+  "git_commit": "832ce89",
+  "index": "papers-v1",
+  "alias_swapped_from": [
+    "papers-v1"
+  ],
+  "subset": "full",
+  "limit": null,
+  "docs_ok": 3269967,
+  "docs_failed": 0,
+  "load_seconds": 480.75,
+  "docs_per_sec": 6801.9,
+  "replica_build_seconds": 165.31,
+  "workers": 4,
+  "chunk_size": 500,
+  "bulk_mode": true,
+  "stats": {
+    "read": 3269967,
+    "skipped_subset": 0,
+    "invalid": 0,
+    "with_embedding": 0,
+    "unknown_archives": {}
+  },
+  "cluster": {
+    "es_version": "9.5.7",
+    "nodes": 3,
+    "heap_max_bytes": [
+      1073741824
+    ]
+  },
+  "index_stats": {
+    "docs": 3269967,
+    "store_bytes": 17354464549,
+    "pri_store_bytes": 8727068362,
+    "bytes_per_doc": 2668.9,
+    "shards": 3,
+    "replicas": 1
+  },
+  "first_errors": []
+}
