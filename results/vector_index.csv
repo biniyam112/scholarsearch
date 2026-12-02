@@ -1,0 +1,6 @@
+index_type,recall_at_10,p50_ms,p95_ms,store_mib
+hnsw,0.9982,4.24,6.29,76.5
+int8_hnsw,0.9854,3.88,5.01,95.5
+bbq_hnsw,0.9546,3.99,5.8,79.4
+
+# corpus=50000 queries=500 k=10 num_candidates=100 m=16 ef_construction=100 similarity=dot_product dims=384
