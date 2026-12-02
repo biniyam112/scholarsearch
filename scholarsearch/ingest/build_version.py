@@ -132,6 +132,68 @@ def swap_under_load(es, new_index: str, alias: str, clients: int = 2, before_s: 
             **summarize_swap(out.get("records", []), t_swap)}
 
 
+def summarize_windows(records, swap_times: list[float], min_requests: int = 50) -> dict[str, Any]:
+    """Split one continuous load run at the swap times: window 0 is before the first swap.
+
+    Every window must hold at least ``min_requests`` requests, otherwise the run proves
+    nothing about availability (the first T13 run saw 2 requests around its swap).
+    """
+    from scholarsearch.bench.stats import latency_summary
+
+    edges = [float("-inf"), *swap_times, float("inf")]
+    windows = []
+    for i in range(len(edges) - 1):
+        rs = [r for r in records if edges[i] <= r.t < edges[i + 1]]
+        lat = latency_summary([r.latency_ms for r in rs if r.ok])
+        windows.append({"window": i, "requests": len(rs), "failed": sum(not r.ok for r in rs),
+                        "p50_ms": lat["p50_ms"], "p95_ms": lat["p95_ms"], "max_ms": lat["max_ms"]})
+    return {"windows": windows, "total_requests": len(records),
+            "total_failed": sum(not r.ok for r in records),
+            "errors": sorted({r.error for r in records if not r.ok}),
+            "min_requests_per_window": min_requests,
+            "enough_traffic": all(w["requests"] >= min_requests for w in windows)}
+
+
+def swap_cycles(es, targets: list[str], alias: str, clients: int = 4, window_s: float = 30,
+                min_requests: int = 50) -> dict[str, Any]:
+    """One continuous load run on the alias, with the alias swapped through ``targets`` in order.
+
+    ``window_s`` of traffic before the first swap, between swaps and after the last one.
+    Each swap is followed by a check that the alias really serves the new index.
+    """
+    from scholarsearch.bench import loadgen
+
+    stop = threading.Event()
+    cfg = loadgen.LoadConfig(index=alias, clients=clients, warmup=0, name="swap-cycles",
+                             duration=window_s * (len(targets) + 1) + 60)
+    out: dict[str, Any] = {}
+    th = threading.Thread(target=lambda: out.update(zip(("records", "marks"), loadgen.run_load(es, cfg, stop=stop))))
+    th.start()
+    swaps: list[dict[str, Any]] = []
+    try:
+        time.sleep(window_s)
+        for target in targets:
+            t_swap = time.time()
+            t0 = time.perf_counter()
+            previous = ia.swap_alias(es, target, alias)
+            call_ms = (time.perf_counter() - t0) * 1000
+            served = es.search(index=alias, size=1, query={"match_all": {}})["hits"]["hits"]
+            swaps.append({"to": target, "previous": previous, "t": t_swap, "swap_call_ms": round(call_ms, 1),
+                          "served_by": sorted({h["_index"] for h in served})})
+            time.sleep(window_s)
+    finally:
+        stop.set()
+        th.join()
+    records = out.get("records", [])
+    summary = summarize_windows(records, [w["t"] for w in swaps], min_requests)
+    for sw in swaps:   # requests that started while the swap call was running (+/- 1 s)
+        lo, hi = sw["t"] - 1, sw["t"] + sw["swap_call_ms"] / 1000 + 1
+        near = [r for r in records if lo <= r.t <= hi]
+        sw["requests_around_swap"], sw["failed_around_swap"] = len(near), sum(not r.ok for r in near)
+        sw["swapped_ok"] = sw["served_by"] == [sw["to"]]
+    return {"clients": clients, "window_s": window_s, "swaps": swaps, **summary}
+
+
 # ---------------------------------------------------------------- main
 
 def main(argv: list[str] | None = None) -> int:
@@ -143,6 +205,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--clients", type=int, default=2, help="search clients during the swap")
     ap.add_argument("--force", action="store_true", help="swap even if verification finds problems")
     ap.add_argument("--rollback", action="store_true", help="point the alias at the previous version and exit")
+    ap.add_argument("--swap-test", metavar="IDX1,IDX2", help="no build: swap the alias through these indices "
+                    "(e.g. papers-v1,papers-v2,papers-v1,papers-v2) under continuous load and record it")
+    ap.add_argument("--window", type=float, default=30, help="seconds of traffic per window in --swap-test")
+    ap.add_argument("--min-requests", type=int, default=20,
+                    help="--swap-test: every window needs at least this many requests, else the run proves nothing")
     args = ap.parse_args(argv)
 
     from scholarsearch.config import get_client
@@ -154,6 +221,23 @@ def main(argv: list[str] | None = None) -> int:
         print(f"alias {args.alias} must point at exactly one index, found {current}", file=sys.stderr)
         return 1
     current = current[0]
+
+    if args.swap_test:
+        targets = [t.strip() for t in args.swap_test.split(",") if t.strip()]
+        missing = [t for t in targets if not es.indices.exists(index=t)]
+        if missing:
+            print(f"unknown indices: {missing}", file=sys.stderr)
+            return 1
+        result = swap_cycles(es, targets, args.alias, clients=max(args.clients, 4), window_s=args.window,
+                              min_requests=args.min_requests)
+        result["alias_before"], result["alias_after"] = current, ia.alias_targets(es, args.alias)
+        RESULTS.mkdir(parents=True, exist_ok=True)
+        out = RESULTS / f"{targets[-1]}.swap-test.json"
+        out.write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+        ok = result["enough_traffic"] and result["total_failed"] == 0 and all(sw["swapped_ok"] for sw in result["swaps"])
+        print(f"{len(targets)} swaps, {result['total_requests']} requests, {result['total_failed']} failed, "
+              f"enough traffic in every window: {result['enough_traffic']} -> {out}")
+        return 0 if ok else 2
 
     if args.rollback:
         versions = sorted(es.indices.get(index="papers-v*").keys(), key=lambda n: int(n.rsplit("v", 1)[1]))

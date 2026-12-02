@@ -1,0 +1,38 @@
+operation,query,runs,p50_ms,p95_ms,hits
+keyword_search:ALL,35 queries,700,47.218,246.78,3269967
+facet_group_by,unnest(categories) top20,20,1438.532,4746.104,20
+keyword_search,large language models,20,608.275,1368.227,10
+keyword_search,llm hallucination,20,10.21,12.026,10
+keyword_search,retrieval augmented generation,20,37.721,40.54,10
+keyword_search,transformer attention,20,67.727,74.124,10
+keyword_search,graph neural network,20,80.219,85.814,10
+keyword_search,convolutional neural network,20,134.977,177.043,10
+keyword_search,reinforcement learning,20,176.319,627.361,10
+keyword_search,diffusion models,20,214.932,346.053,10
+keyword_search,generative adversarial network,20,51.295,110.313,10
+keyword_search,self supervised learning,20,76.292,101.225,10
+keyword_search,contrastive learning,20,100.986,213.316,10
+keyword_search,knowledge distillation,20,31.627,40.731,10
+keyword_search,federated learning,20,40.083,90.142,10
+keyword_search,differential privacy,20,27.549,58.102,10
+keyword_search,neural machine translation,20,16.633,22.085,10
+keyword_search,question answering,20,134.876,181.059,10
+keyword_search,image segmentation,20,92.843,200.186,10
+keyword_search,object detection,20,145.094,171.117,10
+keyword_search,speech recognition,20,33.024,57.188,10
+keyword_search,recommender systems,20,52.495,56.151,10
+keyword_search,bayesian optimization,20,37.628,39.167,10
+keyword_search,variational autoencoder,20,18.701,22.468,10
+keyword_search,transfer learning,20,107.758,166.39,10
+keyword_search,few shot learning,20,64.435,73.437,10
+keyword_search,zero shot,20,67.344,76.566,10
+keyword_search,prompt engineering,20,19.034,26.006,10
+keyword_search,vision transformer,20,46.324,50.516,10
+keyword_search,named entity recognition,20,10.673,12.147,10
+keyword_search,anomaly detection,20,42.466,46.214,10
+keyword_search,time series forecasting,20,31.351,34.436,10
+keyword_search,causal inference,20,27.283,42.473,10
+keyword_search,optimal transport,20,47.814,51.379,10
+keyword_search,spiking neural networks,20,18.166,22.083,10
+keyword_search,quantum machine learning,20,36.496,45.209,10
+keyword_search,explainable ai,20,22.016,23.144,10
