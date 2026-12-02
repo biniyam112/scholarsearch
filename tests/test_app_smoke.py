@@ -51,6 +51,9 @@ def _fake_response(q: str) -> SearchResponse:
 @pytest.fixture
 def patched(monkeypatch):
     """Patch the contract at its source modules so the app binds the fakes."""
+    import streamlit as st
+
+    st.cache_data.clear()  # the app caches the category list across sessions; tests must not share it
     monkeypatch.setattr("scholarsearch.config.get_client", lambda *a, **k: _FakeES())
     monkeypatch.setattr("scholarsearch.config.get_settings", lambda *a, **k: object())
     monkeypatch.setattr("scholarsearch.search.search",
@@ -59,14 +62,18 @@ def patched(monkeypatch):
                         lambda es, prefix, size=5, **k: [])
     monkeypatch.setattr("scholarsearch.search.related.related",
                         lambda es, arxiv_id, size=10, **k: _fake_response(arxiv_id))
-    monkeypatch.setattr(
-        "scholarsearch.search.facets.trends",
-        lambda es, filters=None, by="groups", top=8, **k: {
+    from scholarsearch.search.facets import TREND_FIELDS
+
+    def _trends(es, filters=None, by="groups", top=8, **k):
+        if by not in TREND_FIELDS:  # the real function raises ValueError, so the fake must too
+            raise ValueError(f"by must be one of {sorted(TREND_FIELDS)}")
+        return {
             "years": [2022, 2023, 2024],
             "total": [100, 200, 300],
             "series": {"cs": [60, 120, 180], "math": [40, 80, 120]},
-        },
-    )
+        }
+
+    monkeypatch.setattr("scholarsearch.search.facets.trends", _trends)
 
 
 def test_app_loads_without_cluster(patched):
@@ -131,3 +138,39 @@ def test_empty_page_offers_examples(patched):
     at = AppTest.from_file(APP).run(timeout=30)
     labels = [b.label for b in at.button]
     assert "BERT" in labels and "LLM hallucination detection" in labels
+
+
+def test_filters_have_options_before_the_first_search(patched):
+    """Group and Category used to say 'No options to select' until a search had run."""
+    at = AppTest.from_file(APP).run(timeout=30)
+    assert not at.exception
+    group_labels = list(at.sidebar.multiselect[0].options)
+    assert "Computer Science (cs)" in group_labels and "Physics (physics)" in group_labels and len(group_labels) == 8
+    category_labels = list(at.sidebar.multiselect[1].options)
+    assert {"cs", "math"} <= set(category_labels)          # from the corpus-wide trends call, no query needed
+
+
+def test_an_unreachable_trends_call_leaves_categories_empty_but_the_page_works(patched, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("cluster busy")
+
+    monkeypatch.setattr("scholarsearch.search.facets.trends", boom)
+    at = AppTest.from_file(APP).run(timeout=30)
+    assert not at.exception                                # the seed is optional
+    assert list(at.sidebar.multiselect[1].options) == []
+    assert len(at.sidebar.multiselect[0].options) == 8     # groups come from the taxonomy, not the cluster
+
+
+def test_every_trend_breakdown_in_the_menu_works(patched):
+    """The menu once offered 'categories', which the contract rejects ('Trends unavailable')."""
+    from scholarsearch.search.facets import TREND_FIELDS
+
+    at = AppTest.from_file(APP).run(timeout=30)
+    at.text_input(key="query").set_value("bert").run(timeout=30)
+    box = at.selectbox(key="trend_by")
+    assert set(box.options) == {"Group", "Category", "Archive"}      # labels, one per contract field
+    for label in box.options:
+        at.selectbox(key="trend_by").select(label).run(timeout=30)
+        assert not at.exception
+        assert not any("Trends unavailable" in i.value for i in at.info), f"{label} is not supported"
+    assert len(TREND_FIELDS) == 3

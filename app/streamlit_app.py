@@ -39,12 +39,19 @@ from scholarsearch.config import get_client, get_settings
 from scholarsearch.models import Filters
 from scholarsearch.search import search
 from scholarsearch.search.autocomplete import suggest
-from scholarsearch.search.facets import trends
+from scholarsearch.search.facets import TREND_FIELDS, trends
 from scholarsearch.search.related import related
+from scholarsearch.taxonomy import GROUP_NAMES
 
 MODES = ["keyword", "vector", "hybrid"]
 MODE_LABELS = {"keyword": "Keyword", "vector": "Vector", "hybrid": "Hybrid"}
 PAGE_SIZE = 10
+SEED_CATEGORIES = 40  # categories offered in the Category filter before the first search
+SPINNER_TEXT = {
+    "keyword": "Searching…",
+    "vector": "Searching… the first vector search loads the language model and can take a minute",
+    "hybrid": "Searching… the first hybrid search loads the language model and can take a minute",
+}
 TOTAL_HITS_CAP = 10_000  # Elasticsearch stops counting here, so the number is a lower bound
 ARXIV_ABS = "https://arxiv.org/abs/"
 
@@ -53,6 +60,7 @@ EXAMPLES = [
     ("making neural networks small enough to run on phones", "plain-language description"),
     ("LLM hallucination detection", "mixed"),
 ]
+TREND_LABELS = {"groups": "Group", "primary_category": "Category", "archives": "Archive"}
 FACET_LABELS = {"groups": "Group", "primary_category": "Category", "categories": "Category",
                 "authors": "Authors", "year": "Year"}
 
@@ -75,7 +83,7 @@ _CSS = """
 .stApp { background: @PAPER@; color: @INK@; font-family: @SANS@; }
 .block-container { max-width: 1180px; padding-top: 2.2rem; }
 h1, h2, h3, h4, [data-testid="stSidebar"] h2 { font-family: @SERIF@; color: @NAVY@; letter-spacing: -0.005em; }
-header[data-testid="stHeader"] { background: transparent; }
+header[data-testid="stHeader"] { background: @PAPER@; }
 .stDeployButton, [data-testid="stAppDeployButton"] { display: none; }
 footer { visibility: hidden; }
 
@@ -197,6 +205,31 @@ def _facet_options(name: str) -> list[str]:
     return list(st.session_state.get("facet_opts", {}).get(name, []))
 
 
+def _merged(seed: list[str], extra: list[str]) -> list[str]:
+    """Seeded options first, then anything the searches have turned up since."""
+    return list(seed) + [v for v in extra if v not in seed]
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _top_categories(_es, n: int) -> list[str]:
+    """Corpus-wide top categories (the contract's `trends`, no query). Cached for every session, so only the
+    first visit pays for it; an exception is not cached."""
+    data = trends(_es, filters=Filters(), by="primary_category", top=n)
+    return list(data.get("series", {}))
+
+
+def _seed_categories(es) -> list[str]:
+    """Options for the Category filter before the first search. A failure leaves the list empty, and is not
+    retried in this session, so a slow cluster does not slow down every click."""
+    if st.session_state.get("seed_failed"):
+        return []
+    try:
+        return _top_categories(es, SEED_CATEGORIES)
+    except Exception:
+        st.session_state["seed_failed"] = True
+        return []
+
+
 def _set_query(text: str) -> None:
     """Button callback: runs before the text input is created on the next rerun."""
     st.session_state["query"] = text
@@ -219,16 +252,19 @@ def _stretch(widget) -> dict:
 # --- sidebar: filters -------------------------------------------------------
 
 
-def _sidebar_filters() -> Filters:
+def _sidebar_filters(es) -> Filters:
     st.sidebar.header("Filters")
 
     groups = st.sidebar.multiselect(
-        "Group", options=_facet_options("groups"),
-        help="arXiv top-level group (cs, math, physics, …). Options grow as you search.",
+        "Group", options=_merged(list(GROUP_NAMES), _facet_options("groups")),
+        format_func=lambda g: f"{GROUP_NAMES[g]} ({g})" if g in GROUP_NAMES else g,
+        help="arXiv top-level group: Computer Science, Mathematics, Physics, and so on.",
     )
     categories = st.sidebar.multiselect(
-        "Category", options=_facet_options("categories") or _facet_options("primary_category"),
-        help="Fine-grained arXiv category (cs.LG, math.CO, …).",
+        "Category",
+        options=_merged(_seed_categories(es), _facet_options("categories") or _facet_options("primary_category")),
+        help="Fine-grained arXiv category (cs.LG, math.CO, …). The most common ones are listed; "
+             "others appear once a search finds them.",
     )
 
     c1, c2 = st.sidebar.columns(2)
@@ -402,7 +438,7 @@ def _trend_chart(years, series):
             x=alt.X("year:Q", scale=alt.Scale(zero=False, nice=False),
                     axis=alt.Axis(format="d", title=None, tickMinStep=1)),  # "1990", not "1,990"
             y=alt.Y("papers:Q", axis=alt.Axis(format="~s", title="Papers per year")),
-            color=alt.Color("series:N", legend=alt.Legend(orient="bottom", title=None),
+            color=alt.Color("series:N", legend=alt.Legend(orient="bottom", title=None, columns=4),
                             scale=alt.Scale(domain=names, range=SERIES[: len(names)])),
             tooltip=[alt.Tooltip("year:Q", format="d"), "series:N", alt.Tooltip("papers:Q", format=",")],
         )
@@ -416,7 +452,8 @@ def _trend_chart(years, series):
 
 def _render_trends(es, filters: Filters) -> None:
     st.subheader("Publication trends")
-    by = st.selectbox("Break down by", ["groups", "categories"], index=0, key="trend_by")
+    by = st.selectbox("Break down by", list(TREND_FIELDS), index=0, key="trend_by",
+                      format_func=lambda b: TREND_LABELS.get(b, b))
     try:
         data = trends(es, filters=filters, by=by, top=8)
     except Exception as exc:
@@ -449,11 +486,11 @@ def main() -> None:
         )
         st.stop()
 
-    filters = _sidebar_filters()
+    filters = _sidebar_filters(es)
 
     mode = _mode_picker()
     query = st.text_input("Search", key="query", label_visibility="collapsed",
-                          placeholder="e.g. llm hallucination, graph neural network")
+                          placeholder="Search papers, e.g. llm hallucination")
 
     _autocomplete(es, query)
     _render_related(es)
@@ -464,7 +501,8 @@ def main() -> None:
         return
 
     try:
-        resp = search(es, query, mode=mode, filters=filters, size=PAGE_SIZE)
+        with st.spinner(SPINNER_TEXT[mode]):
+            resp = search(es, query, mode=mode, filters=filters, size=PAGE_SIZE)
     except Exception as exc:
         st.error(f"Search failed: {exc}")
         return
