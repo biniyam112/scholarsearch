@@ -45,10 +45,18 @@ def _total(hits: dict) -> int:
 
 
 def parse_response(resp: dict) -> SearchResponse:
-    """Parse a full ES search response into a :class:`SearchResponse`."""
+    """Parse a full ES search response into a :class:`SearchResponse`.
+
+    When the request carried the T09 facet aggregations, ``facets`` is filled
+    (``{name: [(key, count), ...]}``); otherwise it stays ``None``.
+    """
+    from scholarsearch.search.facets import parse_facets  # local: keeps this module import-light
+
     hits = resp.get("hits", {})
+    aggs = resp.get("aggregations")
     return SearchResponse(
         hits=[hit_from_es(h) for h in hits.get("hits", [])],
         total=_total(hits),
         took_ms=float(resp.get("took", 0)),
+        facets=parse_facets(aggs) if aggs else None,
     )
