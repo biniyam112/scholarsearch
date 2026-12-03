@@ -15,6 +15,8 @@ dependencies = [
     "pyarrow>=15.0",
     "sentence-transformers>=3.0",
     "streamlit>=1.37",
+    "starlette>=0.40",
+    "uvicorn>=0.30",
     "ranx>=0.3",
     "PyYAML>=6.0",
 ]
@@ -26,6 +28,9 @@ baseline = ["psycopg[binary]>=3.1"]  # PostgreSQL baseline (T19)
 
 [tool.setuptools.packages.find]
 include = ["scholarsearch*"]
+
+[tool.setuptools.package-data]
+"scholarsearch.web" = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
