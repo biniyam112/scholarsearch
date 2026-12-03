@@ -44,8 +44,6 @@ Other inputs:
 ## Still to check before submitting
 
 - [ ] The relevance grades are AI-assisted. Either review them, or keep the disclosure in the report.
-- [ ] The full-index autocomplete figure has no committed result file. `python -m
-      scholarsearch.bench.autocomplete_latency --name full-run` writes it.
+- [ ] **Remove the laptop autocomplete results**: the Autocomplete subsection and its appendix row in `main.tex`
+      (both marked `TODO before submission`). The report mentions `results/autocomplete/`, which is not in git.
 - [ ] Bereket: check the data, search quality, vector settings and PostgreSQL parts.
-- [ ] Both: check the team contributions table.
-- [ ] The development laptop's autocomplete runs (`results/autocomplete/`) are not committed.
