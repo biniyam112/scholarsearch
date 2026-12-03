@@ -1,0 +1,18 @@
+group,n_queries,mode,p_at_10,ndcg_at_10
+all,30,keyword,0.7633,0.7201
+all,30,vector,0.8533,0.8044
+all,30,hybrid,0.83,0.8043
+exact,10,keyword,1.0,0.9443
+exact,10,vector,0.79,0.7577
+exact,10,hybrid,0.92,0.8905
+paraphrase,10,keyword,0.38,0.3417
+paraphrase,10,vector,0.84,0.8267
+paraphrase,10,hybrid,0.66,0.6368
+mixed,10,keyword,0.91,0.8742
+mixed,10,vector,0.93,0.8289
+mixed,10,hybrid,0.91,0.8855
+
+# significance: hybrid vs baseline, paired t-test on per-query nDCG@10 (all queries)
+# comparison,mean_ndcg_diff,t,p
+# hybrid_vs_keyword,0.0842,2.092,0.0453
+# hybrid_vs_vector,-0.0001,-0.004,0.9971

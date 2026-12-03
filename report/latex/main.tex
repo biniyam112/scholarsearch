@@ -1,0 +1,877 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{burgundy}{HTML}{8C2D3A}
+\definecolor{paper}{HTML}{F4F2EC}
+\definecolor{teal}{HTML}{2E7D7D}
+
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=navy,citecolor=burgundy,
+  pdftitle={ScholarSearch: Final Project Report},pdfauthor={Bereket Tilahun, Biniyam Zergaw}}
+
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{paper},frame=single,rulecolor=\color{paper},
+  breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,aboveskip=8pt,belowskip=4pt}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.18}
+\emergencystretch=2em
+
+\tikzset{
+  box/.style={draw=navy,rounded corners=2pt,fill=white,align=center,font=\small,inner sep=5pt,minimum height=9mm},
+  dark/.style={box,fill=navy,text=white},
+  stage/.style={box,fill=teal,draw=teal,text=white,font=\scriptsize\bfseries,minimum width=19mm,minimum height=7mm},
+  primary/.style={box,fill=navy,text=white,font=\scriptsize,minimum width=27mm,minimum height=7mm},
+  replica/.style={box,dashed,font=\scriptsize,minimum width=27mm,minimum height=7mm},
+  flow/.style={-{Stealth[length=2.2mm]},thick,draw=burgundy},
+}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{2.2cm}
+  {\color{burgundy}\large\scshape Final Project Report\par}
+  \vspace{1.2cm}
+  {\color{navy}\Huge\bfseries ScholarSearch\par}
+  \vspace{0.6cm}
+  {\Large A hybrid keyword and semantic search engine for research papers\\[2pt]
+   on a distributed Elasticsearch cluster\par}
+  \vspace{1.6cm}
+  {\color{navy}\rule{0.35\textwidth}{0.6pt}\par}
+  \vspace{1.2cm}
+  {\large NoSQL Database Systems (CISC-5640-L01)\par}
+  \vspace{0.2cm}
+  {\large Fall 2026\par}
+  \vspace{1.6cm}
+  {\large Bereket Tilahun\par}
+  \vspace{0.2cm}
+  {\large Biniyam Zergaw\par}
+  \vfill
+  {\large December 2026\par}
+  \vspace{0.4cm}
+  {\small Source code: \url{https://github.com/biniyam112/scholarsearch}\par}
+\end{titlepage}
+
+\begin{abstract}
+\noindent We built ScholarSearch, a search engine over the 3{,}269{,}967 papers in the arXiv metadata snapshot, on a
+three-node Elasticsearch 9.5.7 cluster. People can search by keyword, by meaning or by both together, narrow the
+results with filters, get title suggestions as they type, open related papers and look at publication trends. This
+report explains what the application needed from its database, why we chose a distributed document store, how we
+modeled the data and how the system is put together. We then show what we measured. Median query latency grew about
+three times while the data grew thirteen times, losing one node of three failed none of the 11{,}173 requests sent
+while it was down, and losing two nodes stopped most requests until they came back. On our 30 test queries, hybrid
+search did significantly better than keyword search and about the same as vector search. We close with the trade-offs
+we accepted and the lessons that we only learned by building the system.
+\end{abstract}
+
+\setcounter{tocdepth}{1}
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{The problem}
+
+Our domain is academic literature search. When we look for papers, we run into two problems. The first one is
+\textbf{volume}, because arXiv alone holds millions of papers and adds thousands more every week. The second one is
+\textbf{vocabulary mismatch}. Keyword search misses papers that describe the same idea in different words, such as
+``LLM hallucination'' and ``factual errors in large language models''. Search by meaning has the opposite weakness,
+because it can miss the exact model names, acronyms and author names that researchers type on purpose.
+
+ScholarSearch brings both approaches together. Its intended users are students and researchers who want to:
+\begin{itemize}
+  \item search with typos, acronyms or loose wording,
+  \item narrow results by research field, category, year and author, and see how many papers each choice holds,
+  \item get title suggestions while typing,
+  \item find papers related to the one they are reading, and
+  \item see how research fields have grown over the years.
+\end{itemize}
+
+% =====================================================================
+\section{Requirements}
+
+Before choosing a database, we listed what the application needed from it. Table~\ref{tab:req} shows each need,
+what it means in practice and the feature that answers it.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{3.1cm}LP{4.2cm}}
+\toprule
+\textbf{Requirement} & \textbf{What it means for us} & \textbf{Database feature} \\
+\midrule
+Relevance ranking & the best matches come first, not just any match & inverted index and BM25 \\
+Messy queries & typos, acronyms and plurals still find papers & fuzziness, synonyms, stemming \\
+Meaning, not words & a paraphrase finds the right topic & k-nearest-neighbor search on vectors \\
+Fast browsing & counts for every filter arrive with the results & aggregations \\
+Large, growing data & millions of papers and a growing collection & sharding \\
+Availability & search keeps working when a machine fails & replicas and master election \\
+Evolving schema & we add vectors later without taking search down & index templates and aliases \\
+Incomplete records & many papers have no DOI or journal reference & flexible JSON documents \\
+\bottomrule
+\end{tabularx}
+\caption{What the application needed and how the database meets it.}
+\label{tab:req}
+\end{table}
+
+Our workload is mostly reads. Papers are loaded in large batches and then searched many times, and a single query
+often ranks results and counts facets at once. We can accept that a newly written paper takes about a second to show
+up in search. We do not need transactions that change several papers together.
+
+% =====================================================================
+\section{Database choice}
+
+\subsection{Why Elasticsearch}
+
+Elasticsearch is a distributed document store built on Apache Lucene~\cite{lucene,elastic}. It fits our requirements
+in the following ways.
+
+\begin{itemize}
+  \item \textbf{Data model.} A paper is naturally one JSON document with a title, an abstract, a list of authors and a
+        list of categories. Optional fields can simply be left out.
+  \item \textbf{Access patterns and queries.} Ranked full-text search with BM25~\cite{bm25}, fuzzy matching, custom
+        analyzers, highlighting and approximate vector search with HNSW graphs~\cite{hnsw} all run on the same index.
+  \item \textbf{Performance.} The inverted index answers keyword queries without scanning documents, and aggregations
+        compute facet counts in the same request as the search.
+  \item \textbf{Scalability and availability.} An index is split into shards and each shard can have replicas on other
+        nodes. The cluster elects a new master and promotes replicas on its own.
+  \item \textbf{Consistency.} Writes go to a primary shard and are copied to its replicas. New documents become
+        searchable after a refresh, which happens about every second. This suits a search application.
+  \item \textbf{Flexibility.} New index versions can be built next to the live one and switched with an alias.
+  \item \textbf{Ease of development and cost.} There is an official Python client, Kibana for dashboards and a free
+        Basic license. The whole cluster runs from one Docker Compose file.
+\end{itemize}
+
+\subsection{How it relates to the NoSQL models}
+
+In the terms used in class and in \emph{NoSQL for Mere Mortals}~\cite{sullivan}, Elasticsearch is a
+\textbf{document database}. Each record is a self-describing JSON document, documents in one collection (an index) do
+not all need the same fields, and we design documents around the queries instead of normalizing them into tables.
+What makes it different from a general document store is that every text field is indexed for search by default, so
+it behaves as a search engine as much as a database.
+
+A key-value store would give us fast lookups by arXiv ID, but our users rarely know the ID. A column-family store is
+built for very large write volumes with known key lookups, while we need ranked text search. A graph database would
+suit a citation network, which our metadata does not contain. A relational database could certainly store these
+papers, and Section~\ref{sec:tradeoffs} compares it with our choice.
+
+We avoided features that need a paid license. The most important one is the built-in Reciprocal Rank Fusion
+retriever, which we implemented in our own Python code instead (Section~\ref{sec:search}).
+
+% =====================================================================
+\section{Data}
+
+We use the arXiv metadata snapshot published by Cornell University under the CC0 public-domain
+license~\cite{arxiv}. Our copy was downloaded on 30 November 2026. It is a 5.7\,GB JSON Lines file with
+3{,}269{,}967 records. Table~\ref{tab:profile} shows what we found when we profiled it, and these findings shaped
+the data model.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lr@{\hskip 1.5cm}lr}
+\toprule
+\textbf{Measure} & \textbf{Value} & \textbf{Primary field group} & \textbf{Papers} \\
+\midrule
+Records without a DOI & 58.7\% & physics & 1{,}563{,}262 \\
+Without a journal reference & 70.1\% & computer science & 863{,}954 \\
+Without comments & 28.4\% & mathematics & 626{,}125 \\
+Without a license & 13.8\% & electrical engineering & 85{,}630 \\
+Authors per paper, mean & 4.8 & statistics & 67{,}716 \\
+Authors per paper, 99th percentile & 24 & quantitative biology & 35{,}803 \\
+Authors per paper, maximum & 3{,}435 & quantitative finance & 14{,}031 \\
+Categories per paper, mean & 1.7 & economics & 13{,}446 \\
+\bottomrule
+\end{tabular}
+\caption{Profile of the arXiv snapshot.}
+\label{tab:profile}
+\end{table}
+
+For the scaling experiments we built nested subsets of 250{,}000 and 1{,}000{,}000 papers, chosen by a hash of the
+arXiv ID. Taking the first lines of the file would have picked mostly old papers. We also generated vectors for
+300{,}000 computer science papers with the open model \code{all-MiniLM-L6-v2}~\cite{minilm,sbert}. Each vector has
+384 dimensions, is normalized to length one and is computed from the title and abstract. The model reads at most 256
+word pieces, so the end of a very long abstract is cut off. Encoding ran at about 114 to 126 papers per second on an
+Apple-silicon laptop, which is roughly 45 minutes for the whole subset.
+
+% =====================================================================
+\section{Data model}
+
+\subsection{One document per paper}
+
+Elasticsearch has no joins, so we modeled the data around our queries. Each paper is one document that holds
+everything a search, a filter, a facet or a result row needs. Listing~\ref{lst:doc} shows a real document from our
+index, with the abstract shortened.
+
+\begin{lstlisting}[caption={A stored paper (the vector and the suggestion field are not shown).},label={lst:doc},captionpos=b]
+{
+  "arxiv_id": "2410.22071",
+  "title": "Distinguishing Ignorance from Error in LLM Hallucinations",
+  "abstract": "Large language models (LLMs) are susceptible to hallucinations ...",
+  "authors": ["Adi Simhi", "Jonathan Herzig", "Idan Szpektor", "Yonatan Belinkov"],
+  "categories": ["cs.CL"],   "primary_category": "cs.CL",
+  "archives": ["cs"],        "groups": ["cs"],
+  "published": "2024-10-29T14:31:33+00:00",  "updated": "2025-02-19",
+  "year": 2024,  "version_count": 2,  "has_embedding": true,
+  "license": "http://arxiv.org/licenses/nonexclusive-distrib/1.0/"
+}
+\end{lstlisting}
+
+We made the following design decisions.
+
+\textbf{The arXiv ID is the document ID.} Loading the same data again updates papers instead of duplicating them,
+and our relevance judgments can refer to papers by a stable key.
+
+\textbf{The taxonomy is denormalized.} Each paper carries its categories (such as \code{cs.CL}), its archives (such
+as \code{cs}) and its broad field groups. A facet by research field is then a simple \code{terms} aggregation with no
+lookup. Display names never differ between papers, so they live in the application.
+
+\textbf{Authors are a flat array, not nested objects.} A nested mapping stores every object as a hidden document.
+Our queries only filter or count whole author names, so nesting would have added about 4.8 hidden documents per
+paper, roughly 16 million in total, without answering any new question.
+
+\textbf{Missing values are left out.} We never store \code{null} for an absent DOI, so an \code{exists} query
+reliably means that a paper has one.
+
+\textbf{The mapping is strict.} A document with a field we did not define is rejected. This caught cleaning mistakes
+early and protects the mapping from growing by accident.
+
+\subsection{Mapping}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{4.4cm}P{3.6cm}L}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Used for} \\
+\midrule
+\code{arxiv\_id} & keyword & identity and links \\
+\code{title}, \code{title.exact} & text (two analyzers) & recall with stemming, and exact names ranking higher \\
+\code{title\_suggest} & search\_as\_you\_type & autocomplete \\
+\code{abstract} & text & full-text search and highlighting \\
+\code{authors}, \code{authors.keyword} & text and keyword & accent-insensitive search, exact filters and facets \\
+\code{categories}, \code{primary\_category}, \code{archives}, \code{groups} & keyword & filters, facets and trends \\
+\code{published}, \code{updated}, \code{year} & date, date, short & date ranges, year facet and trends \\
+\code{doi}, \code{license} & keyword & exact lookup \\
+\code{journal\_ref} & text & search \\
+\code{comments} & text, not indexed & display only \\
+\code{has\_embedding} & boolean & restricting to papers with vectors \\
+\code{embedding} & dense\_vector, 384 dims, \code{int8\_hnsw} & search by meaning \\
+\bottomrule
+\end{tabularx}
+\caption{The paper mapping.}
+\end{table}
+
+\subsection{Text analysis and synonyms}
+
+We rebuilt the English analyzer so that we could place a synonym filter exactly where we wanted it
+(Figure~\ref{fig:analysis}). Our set of 75 computer science synonym rules is applied only at search time, through
+the Synonyms API, so we can edit it without reindexing millions of documents. On our index, the query ``LLM
+hallucinations'' is turned into the terms \code{llm}, \code{larg}, \code{languag}, \code{model} and \code{hallucin},
+while the same words in a stored abstract become only \code{llm} and \code{hallucin}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm]
+  \node[font=\small\bfseries,anchor=west] (il) at (0,0) {Index};
+  \node[stage,right=17mm of il.west,anchor=west] (i1) {Tokenizer};
+  \node[stage,right=of i1] (i2) {Possessive};
+  \node[stage,right=of i2] (i3) {Lowercase};
+  \node[stage,right=of i3] (i4) {Stop words};
+  \node[replica,minimum width=19mm,right=of i4] (i5) {no synonyms};
+  \node[stage,right=of i5] (i6) {Stemmer};
+  \foreach \a/\b in {i1/i2,i2/i3,i3/i4,i4/i5,i5/i6} \draw[flow] (\a)--(\b);
+  \node[font=\small\bfseries,anchor=west] (sl) at (0,-1.2) {Search};
+  \node[stage,below=5mm of i1] (s1) {Tokenizer};
+  \node[stage,below=5mm of i2] (s2) {Possessive};
+  \node[stage,below=5mm of i3] (s3) {Lowercase};
+  \node[stage,below=5mm of i4] (s4) {Stop words};
+  \node[stage,below=5mm of i5,fill=burgundy,draw=burgundy] (s5) {Synonyms};
+  \node[stage,below=5mm of i6] (s6) {Stemmer};
+  \foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6} \draw[flow] (\a)--(\b);
+\end{tikzpicture}
+\caption{The index-time and search-time analyzers differ only in the synonym step.}
+\label{fig:analysis}
+\end{figure}
+
+\subsection{Vectors}
+
+We normalize vectors and compare them with the dot product, which equals cosine similarity for unit vectors. We set
+the vector index type to \code{int8\_hnsw} in the mapping. The default for 384-dimensional vectors changed across
+9.x releases, and on our version it would have chosen one-bit quantization. Writing the type down keeps our results
+from depending on a default.
+
+\subsection{Shards and replicas}
+
+The serving index has three primary shards with one replica each, so there are six shard copies spread over three
+nodes (Figure~\ref{fig:shards}). On size alone, one shard would be enough, since the full index is under 10\,GB. We
+chose three so that every node holds data and takes part in searches, and Section~\ref{sec:scale} measures what that
+costs.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=3mm]
+  \foreach \n/\x/\a/\sa/\b/\sb in {es01/0/{Shard 0 replica}/replica/{Shard 2 replica}/replica,
+      es02/4.1/{Shard 0 primary}/primary/{Shard 1 replica}/replica,
+      es03/8.2/{Shard 1 primary}/primary/{Shard 2 primary}/primary} {
+    \node[font=\small\bfseries] (\n t) at (\x,0) {\n};
+    \node[\sa] (\n a) at (\x,-0.75) {\a};
+    \node[\sb] (\n b) at (\x,-1.65) {\b};
+    \begin{scope}[on background layer]
+      \node[fill=paper,rounded corners=3pt,fit=(\n t)(\n a)(\n b),inner sep=7pt] {};
+    \end{scope}
+  }
+\end{tikzpicture}
+\caption{Shard layout on our development cluster while writing this report. A shard's two copies are always on
+different nodes. Which copy is primary can change after failures, and at that moment \code{es01} held none.}
+\label{fig:shards}
+\end{figure}
+
+% =====================================================================
+\section{System architecture}
+
+Figure~\ref{fig:arch} shows how the database fits into the application. Everything reads the alias \code{papers},
+never a concrete index name.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm and 8mm]
+  \node[box] (snap) {arXiv snapshot\\\scriptsize 3.27M records};
+  \node[box,below=of snap] (emb) {Embeddings\\\scriptsize MiniLM, 300k CS};
+  \node[box,right=of snap,yshift=-8mm] (ing) {Ingestion\\\scriptsize stream, clean,\\\scriptsize bulk index};
+  \node[dark,right=of ing,minimum height=24mm,minimum width=34mm] (es)
+    {Elasticsearch cluster\\[2pt]\scriptsize es01 \quad es02 \quad es03\\[2pt]\scriptsize alias \code{papers}};
+  \node[box,right=of es] (svc) {Search layer\\\scriptsize search, suggest,\\\scriptsize related, trends};
+  \node[box,below=11mm of svc] (web) {Web interfaces\\\scriptsize custom app, Streamlit};
+  \node[box,below=11mm of es] (kib) {Kibana\\\scriptsize trend dashboards};
+  \draw[flow] (snap) -- (ing);
+  \draw[flow] (emb) -- (ing);
+  \draw[flow] (ing) -- (es);
+  \draw[flow,{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}] (es) -- (svc);
+  \draw[flow,{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}] (svc) -- (web);
+  \draw[flow] (es) -- (kib);
+\end{tikzpicture}
+\caption{System architecture.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{The cluster}
+
+We run three Elasticsearch 9.5.7 nodes and Kibana with Docker Compose, following Elastic's multi-node example.
+Security stays on, so a one-time setup container creates certificates and every connection uses TLS and a password.
+All three nodes are master-eligible data nodes. A master needs two votes, so the cluster can lose any one node,
+including the current master, but not two. Each node publishes its own port, and our client knows all three
+addresses, so one failed node does not look like an outage. We turned off machine learning and the GeoIP downloader
+to save memory.
+
+We used two hardware profiles. The scaling, availability and full-corpus loading results come from an Apple-silicon
+Mac with 16\,GB of RAM, where each node had a 1\,GB heap and a 2\,GB memory limit. We developed and tested on a
+Windows laptop with 512\,MB heaps and the 300{,}000 computer science papers.
+
+\subsection{Ingestion}
+
+The loader reads the file one line at a time, so memory use stays flat. A pure and unit-tested cleaning function
+removes hard line breaks, turns TeX accents in author names into Unicode, uses the parsed author list, takes the
+publication date from the first version, maps old category codes through a taxonomy table and drops empty values.
+It then sends 500 documents per bulk request from four worker threads, and it retries with a growing delay when the
+cluster answers that it is too busy. During an initial load we turn off refresh and replicas and restore both
+afterwards. The same cleaning function feeds our PostgreSQL baseline, so both systems hold the same data.
+
+\subsection{Search layer and interfaces}
+
+All search modes sit behind one small set of functions that the interfaces, the evaluation and the benchmarks share.
+We first built the interface with Streamlit. Testing it showed limits that styling could not fix, such as repeating
+the whole search when someone opened related papers. We therefore added a second interface with a small Python server
+(Starlette and Uvicorn) and plain HTML, CSS and JavaScript (Figures~\ref{fig:ui} and~\ref{fig:trends}). It adds
+pagination, suggestions while typing, filters that stay in place and search addresses that can be shared. Kibana
+holds our publication trend dashboards, which we create through its API so that they live in the repository.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.84\textwidth]{figures/ui-search.png}
+\caption{Hybrid search for ``llm hallucinations'' on the 300{,}000-paper development index, with facet counts on the
+left.}
+\label{fig:ui}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/ui-trends.png}
+\caption{Publication trends on the development index. That index holds computer science papers, so other fields appear
+only through cross-listed papers.}
+\label{fig:trends}
+\end{figure}
+
+% =====================================================================
+\section{Queries and operations}
+\label{sec:search}
+
+\subsection{Three ways to search}
+
+\textbf{Keyword search} uses a \code{multi\_match} query over the title (weight 3), the abstract and the authors
+(weight 2), with automatic fuzziness after the first letter. Extra clauses reward the title containing the phrase or
+the exact words. Matching passages are highlighted. Listing~\ref{lst:query} shows the heart of the request.
+
+\begin{lstlisting}[caption={The keyword query, shortened.},label={lst:query},captionpos=b]
+{ "query": { "bool": {
+    "must":   [{ "multi_match": { "query": "llm hallucinations",
+                  "fields": ["title^3", "abstract", "authors^2"],
+                  "fuzziness": "AUTO", "prefix_length": 1 } }],
+    "should": [{ "match_phrase": { "title": { "query": "llm hallucinations", "slop": 2, "boost": 2 } } },
+               { "match": { "title.exact": { "query": "llm hallucinations" } } }],
+    "filter": [{ "range": { "year": { "gte": 2023 } } }] } },
+  "aggs": { "groups": { "terms": { "field": "groups" } },
+            "year":   { "histogram": { "field": "year", "interval": 1 } } },
+  "highlight": { "fields": { "title": {}, "abstract": {} } } }
+\end{lstlisting}
+
+\textbf{Vector search} turns the query into a vector with the same model that encoded the papers and runs an
+approximate nearest-neighbor search. Filters are applied inside the search, so all returned papers satisfy them.
+
+\textbf{Hybrid search} sends the keyword and vector queries together in one \code{\_msearch} request, takes the top 50
+of each and merges them with Reciprocal Rank Fusion~\cite{rrf} in Python (Figure~\ref{fig:hybrid}). A paper's score is
+\[
+  \mathrm{RRF}(d) = \sum_{s \in \{\text{keyword},\,\text{vector}\}} \frac{1}{60 + \mathrm{rank}_s(d)},
+\]
+where a list that does not contain the paper adds nothing.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm and 10mm]
+  \node[box] (q) {Query};
+  \node[box,right=of q,yshift=7mm] (kw) {BM25 keyword\\\scriptsize top 50 and facets};
+  \node[box,right=of q,yshift=-7mm] (vec) {MiniLM, then kNN\\\scriptsize top 50};
+  \node[dark,right=of kw,yshift=-7mm] (rrf) {Rank fusion\\\scriptsize in Python};
+  \node[box,right=of rrf] (out) {Ranked\\papers};
+  \draw[flow] (q) -- (kw.west);
+  \draw[flow] (q) -- (vec.west);
+  \draw[flow] (kw.east) -- (rrf);
+  \draw[flow] (vec.east) -- (rrf);
+  \draw[flow] (rrf) -- (out);
+\end{tikzpicture}
+\caption{Hybrid search. Both searches travel in one request.}
+\label{fig:hybrid}
+\end{figure}
+
+\subsection{Other meaningful queries}
+
+\begin{itemize}
+  \item \textbf{Facets} count the matching papers by field group, category, author and year in the same request as the
+        search.
+  \item \textbf{Trends} use a date histogram split by field or category. We first find the overall top categories and
+        then count exactly those in every year. Our first single-request version silently dropped Statistics from
+        recent years, because it only kept each year's own top categories.
+  \item \textbf{Autocomplete} runs a \code{bool\_prefix} query over the \code{search\_as\_you\_type} title field.
+  \item \textbf{Related papers} use \code{more\_like\_this} on the title and abstract of the chosen paper.
+\end{itemize}
+
+\subsection{Creating, reading, updating and deleting}
+
+Our application creates documents in bulk, reads them through search and lookups by ID, and updates them by loading
+them again under the same ID. To show how the database behaves when data changes, we ran one paper through each
+operation on a temporary index with our production mapping on the development cluster, with a one-second refresh
+interval (Table~\ref{tab:crud}).
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{5.2cm}L}
+\toprule
+\textbf{Step} & \textbf{What Elasticsearch did} \\
+\midrule
+Create a paper & answered \code{created} \\
+Read it by ID right away & found \\
+Search for it right away & no hits yet. It became searchable after 0.28\,s, at the next refresh \\
+Partially update the title & version 2. The old word matched nothing and the new word matched \\
+Load the original again under the same ID & \code{updated}, version 3, still one document \\
+Add a paper with an unknown field & rejected with \code{strict\_dynamic\_mapping\_exception} \\
+Delete the paper & \code{deleted}, and a later read by ID returned not found \\
+\bottomrule
+\end{tabularx}
+\caption{One paper through create, read, update and delete.}
+\label{tab:crud}
+\end{table}
+
+This is \emph{near real-time} behavior. A document can be fetched by its ID at once, but search sees it only after a
+refresh.
+
+\subsection{Changing the schema without stopping search}
+
+Mappings of existing fields cannot simply be changed, so we treat indices as versions. When we added vectors, we built
+\code{papers-v2} next to \code{papers-v1}, checked its document count, its number of vectors and its mapping, and then
+moved the alias in one atomic call. Going back means moving the alias again. On the development cluster we swapped
+four times while four clients searched without pause. All 252 requests succeeded after the client's own retries, and
+each swap was confirmed to serve the new index. The swap calls took 10 to 16 seconds on that small cluster under load.
+On the full index one swap took 1.2 seconds, and none of the 51 requests around it failed.
+
+% =====================================================================
+\section{Testing and evaluation}
+
+\subsection{Automated tests}
+
+The repository has offline tests for cleaning, loading, query building, fusion, facets, the benchmark tools and the
+web server. At the time of writing, 217 tests pass and one is skipped, which is a latency test that needs a live
+cluster. Offline tests were not enough on their own. Our first live run rejected a template layout that every offline
+test had accepted.
+
+\subsection{Search quality}
+
+We wrote 30 queries over the computer science subset, split into 10 exact-term queries, 10 paraphrases and 10 mixed
+ones, each with a short description of what a relevant paper must be about. For each query we pooled the top 10 papers
+of the three modes, all restricted to the same 300{,}000 papers, shuffled them and hid which mode found each one. This
+gave 624 judgments on a three-point scale, from which we computed precision at 10 and nDCG at 10~\cite{ndcg}.
+
+\textbf{The relevance grades were produced with AI assistance and still need our human review.} Our proposal planned
+hand labeling, so these results should be read as provisional. The same assistant graded the five queries that both of
+our sheets share, so we do not report an agreement score between judges.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Precision@10}} & \multicolumn{3}{c}{\textbf{nDCG@10}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+\textbf{Queries} & keyword & vector & hybrid & keyword & vector & hybrid \\
+\midrule
+Exact terms (10) & \textbf{1.00} & 0.79 & 0.92 & \textbf{0.94} & 0.76 & 0.89 \\
+Paraphrases (10) & 0.38 & \textbf{0.84} & 0.66 & 0.34 & \textbf{0.83} & 0.64 \\
+Mixed (10) & 0.91 & \textbf{0.93} & 0.91 & 0.87 & 0.83 & \textbf{0.89} \\
+All (30) & 0.76 & \textbf{0.85} & 0.83 & 0.72 & \textbf{0.80} & \textbf{0.80} \\
+\bottomrule
+\end{tabular}
+\caption{Search quality by query type.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/quality.pdf}
+\caption{nDCG@10 by query type.}
+\end{figure}
+
+Keyword search was best on exact terms and weak on paraphrases, while vector search showed the opposite pattern.
+In nDCG, hybrid search was never the weakest of the three on any query type. Over all 30 queries it beat keyword search by
+0.084 in nDCG@10 (paired t-test, $p = 0.045$), and it was level with vector search ($p = 0.997$). With 30 queries and
+provisional grades, we treat the first result as encouraging rather than settled.
+
+\subsection{Vector search settings}
+
+We compared three vector index types on 50{,}000 vectors with 500 queries, against an exact search
+(Table~\ref{tab:vec}). Quantization gave up a little recall for slightly faster queries. It did not save disk space,
+because Elasticsearch also keeps the full vectors for rescoring.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Index type} & \textbf{Recall@10} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{Store (MiB)} \\
+\midrule
+\code{hnsw} (float32) & 0.998 & 4.24 & 6.29 & 76.5 \\
+\code{int8\_hnsw} (our choice) & 0.985 & 3.88 & 5.01 & 95.5 \\
+\code{bbq\_hnsw} (one bit) & 0.955 & 3.99 & 5.80 & 79.4 \\
+\bottomrule
+\end{tabular}
+\caption{Vector index options, with 100 candidates per query.}
+\label{tab:vec}
+\end{table}
+
+We also varied the number of candidates (50, 100, 200 and 500) on the 300{,}000-vector development index with 10
+separate queries. Recall@10 was 0.98 at every setting, so we kept 100. Latencies on that small laptop were too uneven
+to rank the settings.
+
+\subsection{Autocomplete}
+
+Our target was a median under 100\,ms. On the full index, we measured a median of 4.2\,ms and a 95th
+percentile of 15.6\,ms for prefixes of one to three characters. On the development laptop with 512\,MB heaps and
+300{,}000 papers, three runs gave medians of 75 to 82\,ms and 95th percentiles of 289 to 433\,ms. The target is met in
+both, with much less room on the small machine.
+
+\subsection{Loading and storage}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Full-corpus load} & \textbf{Time} & \textbf{Documents/s} & \textbf{Replica build} & \textbf{Failed} \\
+\midrule
+\code{papers-v1}, text only & 8.0 min & 6{,}802 & 165\,s & 0 \\
+\code{papers-v2}, with 300{,}000 vectors & 13.1 min & 4{,}175 & 201\,s & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Loading all 3{,}269{,}967 papers.}
+\end{table}
+
+On the 300{,}000-paper index, measured after background merging had finished, the primary size grew from 828\,MB to
+1{,}430\,MB when we added vectors. The vectors therefore cost 601\,MB, about 2\,KB per paper, which is 4.6\% above our
+estimate. Our first reading, taken before merging finished, had said 854\,MB.
+
+\subsection{Scalability}
+\label{sec:scale}
+
+We changed one thing at a time: the amount of data, the number of primary shards or the number of nodes. Each run
+loaded a fresh index and then replayed a fixed mix of queries from 8 clients (50\% keyword, 30\% filtered keyword and
+20\% keyword with facets), with a 15\,s warm-up and 120\,s of measurement, twice. The request cache was off. No query
+failed in any run.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Run} & \textbf{Papers} & \textbf{Indexing docs/s} & \textbf{Queries/s} & \textbf{p50 (ms)} & \textbf{p95 (ms)} \\
+\midrule
+Data: 250k & 250{,}000 & 4{,}143 & 245 & 30 & 60 \\
+Data: 1M & 1{,}000{,}000 & 4{,}853 & 116 & 50 & 194 \\
+Data: full & 3{,}269{,}967 & 4{,}105 & 48 & 89 & 665 \\
+\midrule
+1 primary shard & 1{,}000{,}000 & 4{,}081 & 141 & 29 & 230 \\
+3 primary shards & 1{,}000{,}000 & 3{,}981 & 106 & 55 & 217 \\
+6 primary shards & 1{,}000{,}000 & 3{,}497 & 78 & 84 & 242 \\
+\midrule
+3 nodes, no replicas & 1{,}000{,}000 & 7{,}160 & 110 & 54 & 208 \\
+2 nodes, no replicas & 1{,}000{,}000 & 6{,}596 & 110 & 52 & 218 \\
+1 node, no replicas & 1{,}000{,}000 & 5{,}833 & 110 & 53 & 208 \\
+\bottomrule
+\end{tabular}
+\caption{Scaling results. Latency and throughput are medians of two repetitions.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/scalability.pdf}
+\caption{The effect of data size, shard count and node count.}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{More data.} The data grew thirteen times and median latency grew three times. The slow tail grew much
+        faster, mostly because of facet queries, whose median rose from 44 to 440\,ms while plain keyword queries rose
+        from 28 to 76\,ms. A facet visits every matching paper, while a keyword query only needs the best few.
+  \item \textbf{More shards.} Splitting 1M papers into three shards instead of one cost about 1.9 times the median
+        latency, and six shards cost more again. Each shard adds fixed work to every query.
+  \item \textbf{More nodes.} Query speed did not change, which we expected, because all nodes shared one machine.
+        Indexing became 23\% faster from one node to three. Adding a replica made indexing 32\% to 44\% slower, since
+        every document is written twice.
+\end{itemize}
+
+Two identical 1M runs differed by about 10\% in latency and 20\% in indexing speed, so we only trust differences
+larger than that.
+
+\subsection{Availability and replication}
+
+Starting from a healthy cluster with the full index (3.27M papers, between 8.6 and 9.7\,GB of primary data depending
+on the state of merging), four clients searched and a writer added 10 documents per second to a second index. We then
+killed nodes with \code{docker kill}, waited two minutes and started them again.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Run} & \textbf{What we killed} & \textbf{Noticed} & \shortstack[r]{\textbf{Requests}\\\textbf{while down}} &
+\shortstack[r]{\textbf{Failed}\\\textbf{in total}} & \shortstack[r]{\textbf{Green after}\\\textbf{restart}} \\
+\midrule
+A1 & one data node & 2\,s & 5{,}064 & 0 & 89\,s \\
+A2 & the master & 9\,s & 3{,}270 & 0 & 72\,s \\
+A3 & one node, no rebuild delay & 3\,s & 2{,}839 & 0 & 48\,s \\
+A4 & two nodes & 1\,s & 102 & 93 & 25\,s \\
+\bottomrule
+\end{tabular}
+\caption{Failure experiments, one run each.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/availability-a2.png}
+\caption{A2, the master is killed. From the top: cluster health and node count, search latency, failed requests.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/availability-a4.png}
+\caption{A4, two of three nodes are killed and the quorum is lost.}
+\end{figure}
+
+With one node down, the cluster turned yellow, promoted replicas and answered every request. Even the loss of the
+master caused no failed request, because the other two nodes elected a new one quickly. Turning off the one-minute
+delay before rebuilding replicas (A3) led to a faster return to green, but with one run each we read this only as a
+hint. Losing two nodes left no quorum. During those two minutes 77 of 88 searches and 13 of 14 writes failed, and 3
+more requests failed during recovery. The cluster answered health checks again 21\,s after the restart. In other
+words, without a majority, Elasticsearch stops accepting writes instead of risking two halves that disagree.
+
+A request counted as successful when any response arrived. Because Elasticsearch can return partial results, ``no
+failed requests'' means no errors, not necessarily complete answers.
+
+% =====================================================================
+\section{Design trade-offs}
+\label{sec:tradeoffs}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{4.3cm}P{4.3cm}L}
+\toprule
+\textbf{What became easier} & \textbf{What became harder} & \textbf{How we handled it} \\
+\midrule
+Ranked search and facets in one engine & no joins or multi-document transactions & one self-contained document \\
+Shards and replicas built in & the shard count is fixed once an index exists & new index version and alias \\
+Flexible JSON documents & mistakes could create new fields & strict mapping \\
+Near real-time search & about a second before new writes are searchable & acceptable here, and off during bulk loads \\
+Keyword and vector search together & built-in rank fusion needs a paid license & fusion in Python \\
+\bottomrule
+\end{tabularx}
+\caption{What our database choice made easier and harder.}
+\end{table}
+
+\subsection{What would have been different with a relational database}
+
+With a relational database we would normalize authors and categories into their own tables and join them. We would
+get transactions and enforced references, which we gave up. On the other hand, typo tolerance, synonyms, ranking and
+facet counts would need extensions or our own code, vector search would need an extension such as \code{pgvector},
+and spreading one table over several machines with automatic failover would need additional tools.
+
+To get a feel for this, we built a keyword-only baseline in PostgreSQL 16~\cite{postgres} with the same cleaned data,
+a weighted full-text column with an index and a category count using \code{GROUP BY} (Figure~\ref{fig:pg}). Each of
+35 queries ran 20 times, one at a time.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/postgres.pdf}
+\caption{PostgreSQL baseline.}
+\label{fig:pg}
+\end{figure}
+
+PostgreSQL's keyword search was quick, with a median of 2.5\,ms at 250{,}000 papers and 47\,ms on the full corpus. Its
+category count grew much faster, to a median of 1.4\,s and a 95th percentile of 4.7\,s at full size. These numbers
+should not be compared directly with our Elasticsearch table, because the Elasticsearch runs had 8 clients at the same
+time, a different set of queries and typo tolerance. What the baseline does show is that counting facets over millions
+of matching rows is where the relational design started to struggle.
+
+% =====================================================================
+\section{Lessons learned}
+
+These are the things that we did not expect from reading about the technology alone.
+
+\begin{itemize}
+  \item \textbf{Defaults change between versions.} The default vector quantization moved within the 9.x series, so we
+        wrote ours into the mapping.
+  \item \textbf{Measure after the database settles.} Store sizes read right after a load included unfinished merging
+        and overstated the cost of vectors by about 250\,MB.
+  \item \textbf{Test against a real cluster early.} Component templates are validated one by one, so our mapping could
+        not refer to analyzers defined in another template.
+  \item \textbf{Test against real data.} The per-year category chart looked fine on a sample and lost a whole field on
+        the real corpus.
+  \item \textbf{Dashboards can be expensive.} A Kibana panel built on a runtime field read every stored document and
+        took 14.3\,s on our laptop. A plain \code{exists} filter answered the same question in 4.7\,s.
+  \item \textbf{Yellow is not down.} With one node lost, the cluster stayed yellow for minutes and still answered
+        every request. Settings such as the rebuild delay directly shape what a failure looks like.
+  \item \textbf{One machine is not a cluster.} Three nodes on one host share its processor, disk and memory, so they
+        taught us about distribution but not about adding hardware.
+  \item \textbf{Hardware sets the limits.} With 512\,MB heaps, latency was too noisy to report, and the smaller laptop
+        did not have enough free disk for a full-corpus load.
+  \item \textbf{Licenses shape designs.} Needing a paid license for built-in fusion led us to write our own, which also
+        helped us understand how it works.
+\end{itemize}
+
+% =====================================================================
+\section{Limitations and future work}
+
+\begin{itemize}
+  \item All nodes ran on one machine, each failure experiment ran once and each scaling run was repeated only twice.
+  \item Vectors cover 300{,}000 computer science papers, not the whole corpus.
+  \item The relevance grades are AI-assisted and cover 30 queries.
+  \item We have metadata only, with no full text and no citation graph, and we do not merge different spellings of the
+        same author's name.
+  \item Over the full corpus, a short prefix such as ``atten'' suggests physics titles about attenuation before
+        computer science papers about attention, so suggestions could take the field into account.
+\end{itemize}
+
+Next, we would like to review the relevance grades ourselves, create vectors for all papers, run the cluster on
+separate machines and try ranking improvements on top of the fused results.
+
+% =====================================================================
+\section{Conclusion}
+
+ScholarSearch showed us how application requirements lead to a database choice. We needed ranked and forgiving search,
+search by meaning, fast facets and the ability to survive a failed node, and a distributed document store with search
+built in met those needs. The price was giving up joins and transactions, designing documents around queries and
+learning how refresh, merging, shards and quorums behave in practice. Building the system and breaking it on purpose
+taught us much more than reading about it.
+
+\subsection*{Team contributions}
+
+\begin{tabularx}{\textwidth}{P{3.2cm}L}
+\toprule
+Biniyam Zergaw & cluster setup, index design, ingestion and schema changes, facets, trends and autocomplete, Kibana
+dashboards, load generator, scaling and availability tooling, the second web interface \\
+Bereket Tilahun & data profile, keyword, vector and hybrid search, embeddings, related papers, the Streamlit app,
+PostgreSQL baseline, search-quality evaluation, vector index study, full-corpus experiment runs \\
+\bottomrule
+\end{tabularx}
+
+% =====================================================================
+\begin{thebibliography}{99}\small
+\bibitem{sullivan} D. Sullivan. \emph{NoSQL for Mere Mortals}. Addison-Wesley, 2015.
+\bibitem{elastic} Elastic. Elasticsearch documentation. \url{https://www.elastic.co/docs}
+\bibitem{lucene} Apache Software Foundation. Apache Lucene. \url{https://lucene.apache.org}
+\bibitem{arxiv} Cornell University. arXiv Dataset (CC0). \url{https://www.kaggle.com/datasets/Cornell-University/arxiv}
+\bibitem{bm25} S. Robertson and H. Zaragoza. The probabilistic relevance framework: BM25 and beyond.
+  \emph{Foundations and Trends in Information Retrieval}, 3(4):333--389, 2009.
+\bibitem{hnsw} Y. A. Malkov and D. A. Yashunin. Efficient and robust approximate nearest neighbor search using
+  hierarchical navigable small world graphs. \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence},
+  42(4):824--836, 2020.
+\bibitem{sbert} N. Reimers and I. Gurevych. Sentence-BERT: Sentence embeddings using Siamese BERT-networks. In
+  \emph{Proceedings of EMNLP-IJCNLP}, 2019.
+\bibitem{minilm} W. Wang, F. Wei, L. Dong, H. Bao, N. Yang and M. Zhou. MiniLM: Deep self-attention distillation for
+  task-agnostic compression of pre-trained transformers. In \emph{Advances in Neural Information Processing Systems},
+  2020.
+\bibitem{rrf} G. V. Cormack, C. L. A. Clarke and S. Buettcher. Reciprocal rank fusion outperforms Condorcet and
+  individual rank learning methods. In \emph{Proceedings of SIGIR}, pages 758--759, 2009.
+\bibitem{ndcg} K. J\"arvelin and J. Kek\"al\"ainen. Cumulated gain-based evaluation of IR techniques.
+  \emph{ACM Transactions on Information Systems}, 20(4):422--446, 2002.
+\bibitem{postgres} PostgreSQL Global Development Group. Full text search.
+  \url{https://www.postgresql.org/docs/16/textsearch.html}
+\end{thebibliography}
+
+% =====================================================================
+\appendix
+\section{Where the numbers come from}
+
+Paths are relative to the repository.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{4.2cm}L}
+\toprule
+\textbf{Result} & \textbf{Source} \\
+\midrule
+Data profile and embeddings & \code{docs/data-profile.md} \\
+Full-corpus loads & \code{results/ingest/} \\
+Vector cost and alias swaps & \code{results/index\_versions/} \\
+Scaling & \code{results/scalability/runs.csv} \\
+Availability & \code{results/availability/full-a1.json} to \code{full-a4.json} \\
+Vector index types & \code{results/vector\_index.csv} \\
+Search quality & \code{results/quality.csv} on the branch \code{bereket/t20-judging} \\
+PostgreSQL baseline & \code{results/postgres/} \\
+Candidate settings & \code{report/latex/inputs/knn\_tuning.csv} \\
+Create, read, update, delete & \code{report/latex/inputs/crud-demo.json}, made by \code{report/latex/scripts/crud\_demo.py} \\
+Autocomplete, full index & comment on repository issue 10 (result file not yet committed) \\
+Autocomplete, development laptop & three runs of \code{scholarsearch.bench.autocomplete\_latency}, kept in \code{results/autocomplete/} on that laptop \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}
