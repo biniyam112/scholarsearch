@@ -8,6 +8,24 @@ python -m scholarsearch.web --preload-model    # load the embedding model at sta
 It needs the cluster with the `papers` alias, and the settings in `.env`. It listens on this machine only: the page has
 no login and searches with the cluster credentials.
 
+## Sharing it with someone else
+
+The best way is for them to run it against their own cluster: check out the branch and run `python -m scholarsearch.web`.
+
+To show your own running copy to someone, add a password first, then open a tunnel to it:
+
+```powershell
+python -m scholarsearch.web --protect
+cloudflared tunnel --url http://127.0.0.1:8600
+```
+
+- `--protect` requires signing in as `scholar`. The password comes from `WEB_PASSWORD`, or from `data/web-password.txt`
+  (created with a random value on first use; `data/` is never committed). Send it separately from the link.
+- A Cloudflare "quick tunnel" gives a temporary public `trycloudflare.com` address. It works only while this computer,
+  the cluster, the app and `cloudflared` are all running, and it comes with no uptime guarantee.
+- **Never open a tunnel without `--protect`:** anyone with the address could search the cluster.
+- Stop the tunnel (Ctrl+C) when you are done.
+
 ## Why not Streamlit
 
 The first interface (`app/streamlit_app.py`, T17) still works and is kept. Testing it against the live index showed

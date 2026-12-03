@@ -15,6 +15,8 @@ nobody reads past ten pages.
 
 from __future__ import annotations
 
+import base64
+import hmac
 import logging
 import math
 import re
@@ -184,10 +186,28 @@ def page_payload(resp: SearchResponse, mode: str, page: int) -> dict[str, Any]:
     }
 
 
+# ---------------------------------------------------------------- password (for sharing beyond this machine)
+
+USERNAME = "scholar"
+
+
+def authorized(header: str, password: str) -> bool:
+    """Check an HTTP Basic ``Authorization`` header without leaking timing information."""
+    scheme, _, encoded = header.partition(" ")
+    if scheme.lower() != "basic":
+        return False
+    try:
+        given = base64.b64decode(encoded.strip(), validate=True)
+    except ValueError:
+        return False
+    return hmac.compare_digest(given, f"{USERNAME}:{password}".encode())
+
+
 # ---------------------------------------------------------------- application
 
-def create_app(es_factory: Callable[[], Any] | None = None) -> Starlette:
-    """Build the app. ``es_factory`` lets tests supply a fake client."""
+def create_app(es_factory: Callable[[], Any] | None = None, password: str | None = None):
+    """Build the ASGI app. ``es_factory`` lets tests supply a fake client; with ``password`` every request
+    (page, assets and API) needs HTTP Basic sign-in as ``scholar``."""
     state: dict[str, Any] = {"es": None, "categories": None, "categories_at": 0.0}
     lock = threading.Lock()
     recent = RecentResults()
@@ -290,6 +310,13 @@ def create_app(es_factory: Callable[[], Any] | None = None) -> Starlette:
                 message = {**message, "headers": headers}
             await send(message)
 
+        if scope["type"] == "http" and password is not None:
+            given = dict(scope.get("headers", [])).get(b"authorization", b"").decode("latin-1")
+            if not authorized(given, password):
+                denied = Response("Sign in to use ScholarSearch.", status_code=401, media_type="text/plain",
+                                  headers={"WWW-Authenticate": 'Basic realm="ScholarSearch", charset="UTF-8"'})
+                await denied(scope, receive, send_wrapper)
+                return
         await app(scope, receive, send_wrapper if scope["type"] == "http" else send)
 
     return with_headers

@@ -6,6 +6,7 @@ No cluster and no extra packages: the ASGI app is called directly.
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import re
 from pathlib import Path
@@ -21,10 +22,11 @@ from scholarsearch.web import server  # noqa: E402
 STATIC = server.STATIC
 
 
-def call(app, path, params=None):
+def call(app, path, params=None, headers=None):
     """One GET request against an ASGI app: (status, headers, body bytes)."""
     scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET", "scheme": "http",
-             "path": path, "raw_path": path.encode(), "root_path": "", "headers": [],
+             "path": path, "raw_path": path.encode(), "root_path": "",
+             "headers": [(k.lower().encode(), v.encode()) for k, v in (headers or {}).items()],
              "query_string": urlencode(params or [], doseq=True).encode(),
              "client": ("127.0.0.1", 1), "server": ("127.0.0.1", 80)}
     sent = []
@@ -209,6 +211,31 @@ def test_recent_results_expire_and_stay_small():
     now[0] = 11
     ask("a")
     assert calls[-1] == "a" and len(calls) == 5                           # too old: asked again
+
+
+def test_a_password_protects_the_page_the_assets_and_the_api(recorded):
+    protected = server.create_app(es_factory=lambda: None, password="s3cret-test-value")
+    basic = lambda user, pw: {"authorization": "Basic " + base64.b64encode(f"{user}:{pw}".encode()).decode()}
+    for path in ("/", "/static/app.js", "/api/search", "/api/health"):
+        for headers in (None, basic("scholar", "wrong"), basic("someone", "s3cret-test-value"),
+                        {"authorization": "Bearer s3cret-test-value"}, {"authorization": "Basic !!!"}):
+            status, out, body = call(protected, path, [("q", "bert")], headers)
+            assert status == 401 and out["www-authenticate"].startswith("Basic"), (path, headers)
+            assert b"ScholarSearch" in body and "content-security-policy" in out
+    assert recorded == []                                           # nothing reached the cluster
+    assert call(protected, "/", headers=basic("scholar", "s3cret-test-value"))[0] == 200
+    assert call(protected, "/api/search", [("q", "bert")], basic("scholar", "s3cret-test-value"))[0] == 200
+
+
+def test_a_password_is_generated_once_and_kept(tmp_path, monkeypatch):
+    from scholarsearch.web.__main__ import load_password
+
+    monkeypatch.delenv("WEB_PASSWORD", raising=False)
+    path = tmp_path / "pw.txt"
+    first = load_password(path)
+    assert len(first) >= 20 and load_password(path) == first
+    monkeypatch.setenv("WEB_PASSWORD", "from-environment")
+    assert load_password(path) == "from-environment"
 
 
 # ---------------------------------------------------------------- page and safety rules
