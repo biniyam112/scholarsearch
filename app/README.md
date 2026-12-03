@@ -48,6 +48,8 @@ The widget colours come from `.streamlit/config.toml`, which Streamlit reads onl
 
 Titles, authors and highlighted snippets come from the index and are rendered as HTML, so they are escaped. Only the `<em>` marks the search adds are kept. The hit count shows `10,000+` when Elasticsearch has stopped counting, and an empty "Related papers" result says so.
 
+**Filters and progress.** The Group filter lists the eight arXiv groups from the start. The Category filter is filled with the corpus-wide top categories (one cached trend request, shared by all sessions); other categories appear once a search finds them. While a search runs, a message says so, and warns that the first vector or hybrid search loads the language model. "Break down by" offers Group, Category and Archive, the three values the search contract accepts.
+
 ## Smoke test (no cluster)
 
 `tests/test_app_smoke.py` runs the app headless with
