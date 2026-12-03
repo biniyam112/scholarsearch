@@ -596,12 +596,12 @@ We also varied the number of candidates (50, 100, 200 and 500) on the 300{,}000-
 separate queries. Recall@10 was 0.98 at every setting, so we kept 100. Latencies on that small laptop were too uneven
 to rank the settings.
 
+% TODO before submission: remove this subsection and its row in the appendix. results/autocomplete/ is not in git.
 \subsection{Autocomplete}
 
-Our target was a median under 100\,ms. On the full index, we measured a median of 4.2\,ms and a 95th
-percentile of 15.6\,ms for prefixes of one to three characters. On the development laptop with 512\,MB heaps and
-300{,}000 papers, three runs gave medians of 75 to 82\,ms and 95th percentiles of 289 to 433\,ms. The target is met in
-both, with much less room on the small machine.
+Our target was a median under 100\,ms for prefixes of one to three characters. On the development laptop with
+512\,MB heaps and 300{,}000 papers, three runs gave medians of 75 to 82\,ms and 95th percentiles of 289 to
+433\,ms. The median meets the target with little room to spare, and the slowest requests take much longer.
 
 \subsection{Loading and storage}
 
@@ -811,17 +811,6 @@ built in met those needs. The price was giving up joins and transactions, design
 learning how refresh, merging, shards and quorums behave in practice. Building the system and breaking it on purpose
 taught us much more than reading about it.
 
-\subsection*{Team contributions}
-
-\begin{tabularx}{\textwidth}{P{3.2cm}L}
-\toprule
-Biniyam Zergaw & cluster setup, index design, ingestion and schema changes, facets, trends and autocomplete, Kibana
-dashboards, load generator, scaling and availability tooling, the second web interface \\
-Bereket Tilahun & data profile, keyword, vector and hybrid search, embeddings, related papers, the Streamlit app,
-PostgreSQL baseline, search-quality evaluation, vector index study, full-corpus experiment runs \\
-\bottomrule
-\end{tabularx}
-
 % =====================================================================
 \begin{thebibliography}{99}\small
 \bibitem{sullivan} D. Sullivan. \emph{NoSQL for Mere Mortals}. Addison-Wesley, 2015.
@@ -868,7 +857,7 @@ Search quality & \code{results/quality.csv} on the branch \code{bereket/t20-judg
 PostgreSQL baseline & \code{results/postgres/} \\
 Candidate settings & \code{report/latex/inputs/knn\_tuning.csv} \\
 Create, read, update, delete & \code{report/latex/inputs/crud-demo.json}, made by \code{report/latex/scripts/crud\_demo.py} \\
-Autocomplete, full index & comment on repository issue 10 (result file not yet committed) \\
+% TODO before submission: remove this row and the Autocomplete subsection. results/autocomplete/ is not in git.
 Autocomplete, development laptop & three runs of \code{scholarsearch.bench.autocomplete\_latency}, kept in \code{results/autocomplete/} on that laptop \\
 \bottomrule
 \end{tabularx}
