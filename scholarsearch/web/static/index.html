@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScholarSearch — arXiv literature search</title>
+  <meta name="description" content="Search arXiv papers by keyword, by meaning, or both.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231B365D'/%3E%3Ctext x='16' y='23' font-family='Georgia' font-size='20' text-anchor='middle' fill='%23fff'%3ES%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to results</a>
+  <div class="progress" id="progress" hidden aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/" id="home">
+      <span class="brand-name">ScholarSearch</span>
+      <span class="brand-tag">arXiv literature search</span>
+    </a>
+
+    <form class="searchbox" id="search-form" role="search" autocomplete="off">
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      <input id="q" name="q" type="text" maxlength="500" placeholder="Search papers, e.g. llm hallucination"
+             role="combobox" aria-label="Search papers" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions">
+      <kbd class="slash" title="Press / to search">/</kbd>
+      <button class="btn btn-primary" type="submit">Search</button>
+      <ul class="suggestions" id="suggestions" role="listbox" aria-label="Suggested titles" hidden></ul>
+    </form>
+
+    <div class="modes" id="modes" role="radiogroup" aria-label="Search mode">
+      <button type="button" role="radio" data-mode="keyword" title="BM25 ranking over title, abstract and authors">Keyword</button>
+      <button type="button" role="radio" data-mode="vector" title="Nearest neighbours of the query's meaning (embeddings)">Vector</button>
+      <button type="button" role="radio" data-mode="hybrid" title="Keyword and vector results fused with reciprocal rank fusion">Hybrid</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" role="alert" hidden></div>
+
+  <div class="shell">
+    <aside class="filters" id="filters" aria-label="Filters">
+      <div class="filters-head">
+        <h2>Refine</h2>
+        <button type="button" class="btn btn-link" id="clear-filters" disabled>Clear all</button>
+        <button type="button" class="icon-btn close-filters" id="close-filters" aria-label="Close filters">×</button>
+      </div>
+      <div class="filters-body" id="filter-sections"></div>
+      <div class="filters-foot">
+        <label class="switch">
+          <input type="checkbox" id="only-embedded">
+          <span class="track" aria-hidden="true"></span>
+          <span>Only papers with embeddings</span>
+        </label>
+      </div>
+    </aside>
+
+    <main class="main" aria-label="Results">
+      <div class="toolbar">
+        <button type="button" class="btn filters-toggle" id="open-filters" aria-controls="filters" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+          Filters <span class="badge" id="filter-count" hidden></span>
+        </button>
+        <div class="tabs" role="tablist" aria-label="View">
+          <button type="button" role="tab" id="tab-results" data-view="results" aria-controls="results">Results</button>
+          <button type="button" role="tab" id="tab-trends" data-view="trends" aria-controls="trends">Trends</button>
+        </div>
+        <p class="summary" id="summary" aria-live="polite"></p>
+        <div class="chips" id="chips" aria-label="Active filters"></div>
+      </div>
+
+      <div class="content" id="content" tabindex="-1">
+        <section id="results" role="tabpanel" aria-labelledby="tab-results"></section>
+        <section id="trends" role="tabpanel" aria-labelledby="tab-trends" hidden></section>
+      </div>
+
+      <nav class="pager" id="pager" aria-label="Result pages" hidden></nav>
+    </main>
+  </div>
+
+  <aside class="drawer" id="drawer" aria-label="Related papers" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <p class="eyebrow">Related papers</p>
+        <h2 id="drawer-title"></h2>
+      </div>
+      <button type="button" class="icon-btn" id="close-drawer" aria-label="Close related papers">×</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
