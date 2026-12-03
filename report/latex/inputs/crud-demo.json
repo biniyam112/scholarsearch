@@ -1,0 +1,23 @@
+{
+  "create": "created",
+  "get_right_after_create": true,
+  "search_hits_right_after_create": 0,
+  "seconds_until_searchable": 0.28,
+  "update": {
+    "result": "updated",
+    "version": 2
+  },
+  "after_update_hits": {
+    "zebrafinch": 0,
+    "pangolin": 1
+  },
+  "reindex_same_id": {
+    "result": "updated",
+    "version": 3,
+    "documents": 1
+  },
+  "unknown_field": "strict_dynamic_mapping_exception",
+  "delete": "deleted",
+  "get_after_delete": "not found",
+  "index_removed": true
+}
