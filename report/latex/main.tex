@@ -76,11 +76,13 @@
 \end{titlepage}
 
 \begin{abstract}
-\noindent We built ScholarSearch, a search engine over the 3{,}269{,}967 papers in the arXiv metadata snapshot, on a
-three-node Elasticsearch 9.5.7 cluster. People can search by keyword, by meaning or by both together, narrow the
-results with filters, get title suggestions as they type, open related papers and look at publication trends. This
-report explains what the application needed from its database, why we chose a distributed document store, how we
-modeled the data and how the system is put together. We then show what we measured. Median query latency grew about
+\noindent Researchers have millions of papers to search, and keyword search misses those that describe the same idea
+in different words. We built ScholarSearch, a search engine over the 3{,}269{,}967 papers in the arXiv metadata
+snapshot, on a three-node Elasticsearch 9.5.7 cluster. People can search by keyword, by meaning or by both together,
+narrow the results with filters, get title suggestions as they type, open related papers and look at publication
+trends. This report explains the problem, what the application needed from its database, why we chose a distributed
+document store and how it meets each need. It then describes the data model and the system, and shows what we
+measured. Median query latency grew about
 three times while the data grew thirteen times, losing one node of three failed none of the 11{,}173 requests sent
 while it was down, and losing two nodes stopped most requests until they came back. On our 30 test queries, hybrid
 search did significantly better than keyword search and about the same as vector search. We close with the trade-offs
@@ -98,9 +100,13 @@ Our domain is academic literature search. When we look for papers, we run into t
 \textbf{volume}, because arXiv alone holds millions of papers and adds thousands more every week. The second one is
 \textbf{vocabulary mismatch}. Keyword search misses papers that describe the same idea in different words, such as
 ``LLM hallucination'' and ``factual errors in large language models''. Search by meaning has the opposite weakness,
-because it can miss the exact model names, acronyms and author names that researchers type on purpose.
+because it can miss the exact model names, acronyms and author names that researchers type on purpose. A search tool
+for researchers has to deal with both weaknesses at once.
 
-ScholarSearch brings both approaches together. Its intended users are students and researchers who want to:
+% =====================================================================
+\section{Requirements}
+
+Our intended users are students and researchers. Their tasks are to:
 \begin{itemize}
   \item search with typos, acronyms or loose wording,
   \item narrow results by research field, category, year and author, and see how many papers each choice holds,
@@ -109,29 +115,26 @@ ScholarSearch brings both approaches together. Its intended users are students a
   \item see how research fields have grown over the years.
 \end{itemize}
 
-% =====================================================================
-\section{Requirements}
-
-Before choosing a database, we listed what the application needed from it. Table~\ref{tab:req} shows each need,
-what it means in practice and the feature that answers it.
+Before choosing a database, we turned these tasks into requirements (Table~\ref{tab:req}). We show how our database
+meets each of them in Section~\ref{sec:answers}, after explaining our choice.
 
 \begin{table}[H]
 \centering\small
-\begin{tabularx}{\textwidth}{P{3.1cm}LP{4.2cm}}
+\begin{tabularx}{\textwidth}{P{3.6cm}L}
 \toprule
-\textbf{Requirement} & \textbf{What it means for us} & \textbf{Database feature} \\
+\textbf{Requirement} & \textbf{What it means for us} \\
 \midrule
-Relevance ranking & the best matches come first, not just any match & inverted index and BM25 \\
-Messy queries & typos, acronyms and plurals still find papers & fuzziness, synonyms, stemming \\
-Meaning, not words & a paraphrase finds the right topic & k-nearest-neighbor search on vectors \\
-Fast browsing & counts for every filter arrive with the results & aggregations \\
-Large, growing data & millions of papers and a growing collection & sharding \\
-Availability & search keeps working when a machine fails & replicas and master election \\
-Evolving schema & we add vectors later without taking search down & index templates and aliases \\
-Incomplete records & many papers have no DOI or journal reference & flexible JSON documents \\
+Relevance ranking & the best matches come first, not just any match \\
+Messy queries & typos, acronyms and plurals still find papers \\
+Meaning, not words & a paraphrase finds the right topic \\
+Fast browsing & counts for every filter arrive with the results \\
+Large, growing data & millions of papers and a growing collection \\
+Availability & search keeps working when a machine fails \\
+Evolving schema & we add vectors later without taking search down \\
+Incomplete records & many papers have no DOI or journal reference \\
 \bottomrule
 \end{tabularx}
-\caption{What the application needed and how the database meets it.}
+\caption{What the application needed from its database.}
 \label{tab:req}
 \end{table}
 
@@ -141,6 +144,9 @@ up in search. We do not need transactions that change several papers together.
 
 % =====================================================================
 \section{Database choice}
+
+Our solution is ScholarSearch, which brings keyword search and search by meaning together on one database. For that
+database we chose Elasticsearch.
 
 \subsection{Why Elasticsearch}
 
@@ -178,6 +184,33 @@ papers, and Section~\ref{sec:tradeoffs} compares it with our choice.
 
 We avoided features that need a paid license. The most important one is the built-in Reciprocal Rank Fusion
 retriever, which we implemented in our own Python code instead (Section~\ref{sec:search}).
+
+% =====================================================================
+\section{How we address the requirements}
+\label{sec:answers}
+
+Table~\ref{tab:answers} goes back to each requirement, names the database feature that meets it and points to where we
+explain or test it. The sections after it describe the data, the data model and the system in that order.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{3.6cm}LP{2.6cm}}
+\toprule
+\textbf{Requirement} & \textbf{How we address it} & \textbf{Details} \\
+\midrule
+Relevance ranking & inverted index and BM25 scoring & Section~\ref{sec:search} \\
+Messy queries & fuzziness, synonyms and stemming & Section~\ref{sec:analysis} \\
+Meaning, not words & k-nearest-neighbor search on vectors & Section~\ref{sec:vectors} \\
+Fast browsing & aggregations in the same request as the search & Section~\ref{sec:other} \\
+Large, growing data & the index is split into shards across three nodes & Section~\ref{sec:shards} \\
+Availability & replicas and master election & Section~\ref{sec:avail} \\
+Evolving schema & index templates, numbered index versions and an alias & Section~\ref{sec:schema} \\
+Incomplete records & flexible JSON documents that leave missing fields out & Section~\ref{sec:model} \\
+\bottomrule
+\end{tabularx}
+\caption{How the database meets each requirement.}
+\label{tab:answers}
+\end{table}
 
 % =====================================================================
 \section{Data}
@@ -218,6 +251,7 @@ Apple-silicon laptop, which is roughly 45 minutes for the whole subset.
 \section{Data model}
 
 \subsection{One document per paper}
+\label{sec:model}
 
 Elasticsearch has no joins, so we modeled the data around our queries. Each paper is one document that holds
 everything a search, a filter, a facet or a result row needs. Listing~\ref{lst:doc} shows a real document from our
@@ -282,6 +316,7 @@ early and protects the mapping from growing by accident.
 \end{table}
 
 \subsection{Text analysis and synonyms}
+\label{sec:analysis}
 
 We rebuilt the English analyzer so that we could place a synonym filter exactly where we wanted it
 (Figure~\ref{fig:analysis}). Our set of 75 computer science synonym rules is applied only at search time, through
@@ -314,6 +349,7 @@ while the same words in a stored abstract become only \code{llm} and \code{hallu
 \end{figure}
 
 \subsection{Vectors}
+\label{sec:vectors}
 
 We normalize vectors and compare them with the dot product, which equals cosine similarity for unit vectors. We set
 the vector index type to \code{int8\_hnsw} in the mapping. The default for 384-dimensional vectors changed across
@@ -321,6 +357,7 @@ the vector index type to \code{int8\_hnsw} in the mapping. The default for 384-d
 from depending on a default.
 
 \subsection{Shards and replicas}
+\label{sec:shards}
 
 The serving index has three primary shards with one replica each, so there are six shard copies spread over three
 nodes (Figure~\ref{fig:shards}). On size alone, one shard would be enough, since the full index is under 10\,GB. We
@@ -473,6 +510,7 @@ where a list that does not contain the paper adds nothing.
 \end{figure}
 
 \subsection{Other meaningful queries}
+\label{sec:other}
 
 \begin{itemize}
   \item \textbf{Facets} count the matching papers by field group, category, author and year in the same request as the
@@ -514,6 +552,7 @@ This is \emph{near real-time} behavior. A document can be fetched by its ID at o
 refresh.
 
 \subsection{Changing the schema without stopping search}
+\label{sec:schema}
 
 Mappings of existing fields cannot simply be changed, so we treat indices as versions. When we added vectors, we built
 \code{papers-v2} next to \code{papers-v1}, checked its document count, its number of vectors and its mapping, and then
@@ -673,6 +712,7 @@ Two identical 1M runs differed by about 10\% in latency and 20\% in indexing spe
 larger than that.
 
 \subsection{Availability and replication}
+\label{sec:avail}
 
 Starting from a healthy cluster with the full index (3.27M papers, between 8.6 and 9.7\,GB of primary data depending
 on the state of merging), four clients searched and a writer added 10 documents per second to a second index. We then
@@ -836,6 +876,7 @@ taught us much more than reading about it.
 \end{thebibliography}
 
 % =====================================================================
+\clearpage % keeps the appendix heading on the same page as its table
 \appendix
 \section{Where the numbers come from}
 
